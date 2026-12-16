@@ -34,7 +34,7 @@ jobs:
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:+UseG1GC -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
         run: |
-          ./gradlew assembleRelease --stacktrace
+          ./gradlew assembleRelease --stacktrace --continue
           ./gradlew assembleDebug --stacktrace
 
       - name: Upload Optimized Release APK
