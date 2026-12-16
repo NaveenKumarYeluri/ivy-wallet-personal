@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,6 +14,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.ivy.design.l0_system.UI
 import com.ivy.design.l0_system.style
@@ -29,23 +34,33 @@ fun BoxWithConstraintsScope.VaultPasswordModal(
     dismiss: () -> Unit,
     onPasswordConfirmed: (String) -> Unit
 ) {
-    var password by remember(visible) { mutableStateOf("") }
-    var confirmPassword by remember(visible) { mutableStateOf("") }
+    val modalId = remember { UUID.randomUUID() }
+    var password by remember(visible) { mutableStateOf(TextFieldValue("")) }
+    var confirmPassword by remember(visible) { mutableStateOf(TextFieldValue("")) }
     var errorMessage by remember(visible) { mutableStateOf<String?>(null) }
 
+    val passwordKeyboardOptions = remember {
+        KeyboardOptions(
+            autoCorrect = false,
+            keyboardType = KeyboardType.Password,
+            imeAction = ImeAction.Done,
+            capitalization = KeyboardCapitalization.None
+        )
+    }
+
     IvyModal(
-        id = UUID.randomUUID(),
+        id = modalId,
         visible = visible,
         dismiss = dismiss,
         PrimaryAction = {
             ModalSave {
-                if (password.length < 4) {
+                if (password.text.length < 4) {
                     errorMessage = "Password must be at least 4 characters"
-                } else if (!isRestore && password != confirmPassword) {
+                } else if (!isRestore && password.text != confirmPassword.text) {
                     errorMessage = "Passwords do not match"
                 } else {
                     errorMessage = null
-                    onPasswordConfirmed(password)
+                    onPasswordConfirmed(password.text)
                     dismiss()
                 }
             }
@@ -80,20 +95,22 @@ fun BoxWithConstraintsScope.VaultPasswordModal(
 
         Column(modifier = Modifier.padding(horizontal = 32.dp)) {
             IvyTitleTextField(
-                value = androidx.compose.ui.text.input.TextFieldValue(password),
-                hint = "Enter vault password"
+                value = password,
+                hint = "Enter vault password",
+                keyboardOptions = passwordKeyboardOptions
             ) {
-                password = it.text
+                password = it
             }
 
             if (!isRestore) {
                 Spacer(Modifier.height(16.dp))
 
                 IvyTitleTextField(
-                    value = androidx.compose.ui.text.input.TextFieldValue(confirmPassword),
-                    hint = "Confirm vault password"
+                    value = confirmPassword,
+                    hint = "Confirm vault password",
+                    keyboardOptions = passwordKeyboardOptions
                 ) {
-                    confirmPassword = it.text
+                    confirmPassword = it
                 }
             }
 
