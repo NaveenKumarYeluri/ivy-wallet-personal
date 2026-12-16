@@ -55,6 +55,7 @@ import com.ivy.design.utils.thenIf
 import com.ivy.legacy.IvyWalletPreview
 import com.ivy.legacy.rootScreen
 import com.ivy.legacy.utils.drawColoredShadow
+import com.ivy.legacy.utils.hasLockScreen
 import com.ivy.navigation.FeaturesScreen
 import com.ivy.navigation.ImportScreen
 import com.ivy.navigation.navigation
@@ -379,9 +380,19 @@ private fun BoxWithConstraintsScope.UI(
                 Spacer(Modifier.height(12.dp))
             }
 
+            val settingsContext = LocalContext.current
             AppSwitch(
                 lockApp = lockApp,
-                onSetLockApp = onSetLockApp,
+                onSetLockApp = { enabled ->
+                    if (enabled && !hasLockScreen(settingsContext)) {
+                        Toast.makeText(
+                            settingsContext,
+                            "Please set a screen lock (PIN, pattern, or password) in device settings for App Lock to work.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    onSetLockApp(enabled)
+                },
                 text = stringResource(R.string.lock_app),
                 icon = R.drawable.ic_custom_fingerprint_m
             )

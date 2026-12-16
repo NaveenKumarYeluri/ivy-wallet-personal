@@ -1,8 +1,10 @@
 package com.ivy.wallet
 
+import android.app.KeyguardManager
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -91,6 +93,14 @@ class RootActivity : AppCompatActivity(), RootScreen {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { /* result handled */ }
+
+    private val deviceCredentialLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            viewModel.unlockApp()
+        }
+    }
 
     private lateinit var createFileLauncher: ActivityResultLauncher<String>
     private lateinit var onFileCreated: (fileUri: Uri) -> Unit
@@ -340,10 +350,78 @@ class RootActivity : AppCompatActivity(), RootScreen {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun launchDeviceCredentialFallback() {
+        val keyguardManager = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val intent = keyguardManager?.createConfirmDeviceCredentialIntent(
+            getString(R.string.authentication_required),
+            getString(R.string.authentication_required_description)
+        )
+        if (intent != null) {
+            try {
+                deviceCredentialLauncher.launch(intent)
+            } catch (e: ActivityNotFoundException) {
+                e.sendToCrashlytics("Device credential screen not available.")
+                Toast.makeText(
+                    this,
+                    "Unable to open device lock screen.",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        } else {
+            viewModel.unlockApp()
+        }
+    }
+
     private fun authenticateWithOSBiometricsModal(
         biometricPromptCallback: BiometricPrompt.AuthenticationCallback
     ) {
         val executor = ContextCompat.getMainExecutor(this)
+        val biometricManager = BiometricManager.from(this)
+
+        // API 28-29 do not support combining BIOMETRIC_WEAK | DEVICE_CREDENTIAL in BiometricPrompt.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            val canUseBiometric =
+                biometricManager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
+                    BiometricManager.BIOMETRIC_SUCCESS
+            if (!canUseBiometric) {
+                launchDeviceCredentialFallback()
+                return
+            }
+
+            val fallbackCallback = object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    biometricPromptCallback.onAuthenticationSucceeded(result)
+                }
+
+                override fun onAuthenticationFailed() {
+                    biometricPromptCallback.onAuthenticationFailed()
+                }
+
+                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                    when (errorCode) {
+                        BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                        BiometricPrompt.ERROR_NO_BIOMETRICS,
+                        BiometricPrompt.ERROR_HW_UNAVAILABLE,
+                        BiometricPrompt.ERROR_HW_NOT_PRESENT -> launchDeviceCredentialFallback()
+                        else -> biometricPromptCallback.onAuthenticationError(errorCode, errString)
+                    }
+                }
+            }
+
+            val biometricPrompt = BiometricPrompt(this, executor, fallbackCallback)
+            val promptInfo = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(getString(R.string.authentication_required))
+                .setSubtitle(getString(R.string.authentication_required_description))
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                .setNegativeButtonText("Use device lock")
+                .setConfirmationRequired(false)
+                .build()
+
+            biometricPrompt.authenticate(promptInfo)
+            return
+        }
+
         val biometricPrompt = BiometricPrompt(
             this,
             executor,
