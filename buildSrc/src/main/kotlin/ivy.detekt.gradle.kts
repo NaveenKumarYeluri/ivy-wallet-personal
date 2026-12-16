@@ -1,18 +1,18 @@
-import io.gitlab.arturbosch.detekt.Detekt
-import io.gitlab.arturbosch.detekt.extensions.DetektExtension
+import dev.detekt.gradle.Detekt
+import dev.detekt.gradle.extensions.DetektExtension
 
 plugins {
-    id("io.gitlab.arturbosch.detekt")
+    id("dev.detekt")
 }
 
 configure<DetektExtension> {
     source.setFrom(projectDir)
     config.setFrom("$rootDir/config/detekt/config.yml")
-    baseline = file("$rootDir/config/detekt/baseline.yml")
+    baseline.set(file("$rootDir/config/detekt/baseline.yml"))
 }
 
 tasks.register<Detekt>("detektFormat") {
-    autoCorrect = true
+    autoCorrect.set(true)
 }
 
 tasks.withType<Detekt> {
@@ -27,22 +27,21 @@ tasks.withType<Detekt> {
     reports {
         html.required.set(true)
         sarif.required.set(false)
-        md.required.set(false)
-        xml.required.set(false)
-        txt.required.set(false)
+        markdown.required.set(false)
+        checkstyle.required.set(false)
     }
 
     include("**/*.kt", "**/*.kts")
     exclude("**/resources/**", "**/build/**")
 
-    parallel = true
+    parallel.set(true)
 
-    buildUponDefaultConfig = true
+    buildUponDefaultConfig.set(true)
 
-    allRules = true
+    allRules.set(true)
 
     // Target version of the generated JVM bytecode. It is used for type resolution.
-    jvmTarget = catalog.version("jvm-target")
+    jvmTarget.set(catalog.version("jvm-target"))
 }
 
 dependencies {
