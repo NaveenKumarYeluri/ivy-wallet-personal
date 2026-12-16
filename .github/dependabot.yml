@@ -4,19 +4,10 @@
 version: 2
 
 updates:
-  - package-ecosystem: "gradle"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    registries:
-      - google
-      - jitpack
-      - maven-central
-    open-pull-requests-limit: 10
-    groups:
-      ivy-wallet:
-        patterns:
-          - "*"
+  # Gradle dependency updates are intentionally disabled because Dependabot's
+  # grouped/minor bumps (e.g. Hilt 2.61 requiring AGP 9.0.0+ while this fork
+  # uses AGP 8.10.1) produce broken weekly PRs. Upgrade Gradle dependencies
+  # intentionally in targeted commits instead.
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -27,14 +18,3 @@ updates:
       github-actions:
         patterns:
           - "*"
-
-registries:
-  google:
-    type: maven-repository
-    url: "https://maven.google.com/"
-  jitpack:
-    type: maven-repository
-    url: "https://jitpack.io/"
-  maven-central:
-    type: maven-repository
-    url: "https://repo.maven.apache.org/maven2"
