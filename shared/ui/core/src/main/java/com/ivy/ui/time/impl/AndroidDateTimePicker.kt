@@ -119,15 +119,15 @@ class AndroidDateTimePicker @Inject constructor(
                     colors = TimePickerDefaults.colors(
                         selectorColor = MaterialTheme.colorScheme.primary,
                         clockDialSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
-                        clockDialUnselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                        clockDialContentColor = MaterialTheme.colorScheme.onSurface,
                         timeSelectorSelectedContainerColor = MaterialTheme.colorScheme.primary,
                         timeSelectorSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
-                        timeSelectorUnselectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        timeSelectorUnselectedContentColor = MaterialTheme.colorScheme.onSurface,
+                        timeSelectorContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        timeSelectorContentColor = MaterialTheme.colorScheme.onSurface,
                         periodSelectorSelectedContainerColor = MaterialTheme.colorScheme.primary,
                         periodSelectorSelectedContentColor = MaterialTheme.colorScheme.onPrimary,
-                        periodSelectorUnselectedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-                        periodSelectorUnselectedContentColor = MaterialTheme.colorScheme.onSurface
+                        periodSelectorContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        periodSelectorContentColor = MaterialTheme.colorScheme.onSurface
                     )
                 )
             }

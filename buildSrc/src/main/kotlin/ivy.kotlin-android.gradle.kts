@@ -1,25 +1,32 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
+
 plugins {
     id("com.android.library")
-    id("kotlin-android")
-    id("org.jetbrains.kotlin.android")
 }
 
+val javaVersion = catalog.version("jvm-target")
+
 android {
-    // Kotlin
-    val javaVersion = catalog.version("jvm-target")
     compileOptions {
         sourceCompatibility = JavaVersion.valueOf("VERSION_$javaVersion")
         targetCompatibility = JavaVersion.valueOf("VERSION_$javaVersion")
     }
 
-    kotlinOptions {
-        jvmTarget = javaVersion
-    }
-
     // Android
-    compileSdk = catalog.version("compile-sdk").toInt()
+    compileSdk {
+        version = release(catalog.version("compile-sdk").toInt()) {
+            minorApiLevel = catalog.version("compile-sdk-minor").toInt()
+        }
+    }
     defaultConfig {
         minSdk = catalog.version("min-sdk").toInt()
+    }
+}
+
+tasks.withType<KotlinJvmCompile>().configureEach {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.fromTarget(javaVersion))
     }
 }
 

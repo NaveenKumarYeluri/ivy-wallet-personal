@@ -1,21 +1,25 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 plugins {
     id("com.android.application")
-    id("kotlin-android")
-    id("org.jetbrains.kotlin.android")
     org.jetbrains.kotlin.plugin.compose
     id("dagger.hilt.android.plugin")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
-    id("io.gitlab.arturbosch.detekt")
+    id("dev.detekt")
 }
 
 android {
     namespace = "com.ivy.wallet"
-    compileSdk = libs.versions.target.sdk.get().toInt()
+    compileSdk {
+        version = release(libs.versions.compile.sdk.asProvider().get().toInt()) {
+            minorApiLevel = libs.versions.compile.sdk.minor.get().toInt()
+        }
+    }
 
     defaultConfig {
         applicationId = "com.ivy.wallet.offline"
@@ -105,9 +109,6 @@ android {
     }
 
     val javaVersion = libs.versions.jvm.target.get()
-    kotlinOptions {
-        jvmTarget = javaVersion
-    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.valueOf("VERSION_$javaVersion")
@@ -117,6 +118,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     packaging {
@@ -143,6 +145,20 @@ android {
         xmlOutput = file("${project.rootDir}/build/reports/lint/lint.xml")
         baseline = file("lint-baseline.xml")
     }
+}
+
+tasks.withType<KotlinJvmCompile>().configureEach {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.fromTarget(libs.versions.jvm.target.get()))
+    }
+}
+
+// Workaround for Hilt 2.61 lagging behind Kotlin 2.5.0 metadata:
+// https://github.com/google/dagger/issues/5415
+configurations.matching {
+    it.name.startsWith("hiltAnnotationProcessor") || it.name.startsWith("ksp")
+}.configureEach {
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.asProvider().get()}")
 }
 
 dependencies {

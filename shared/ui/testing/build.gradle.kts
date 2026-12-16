@@ -12,5 +12,6 @@ dependencies {
     // for this module we need test deps as "implementation" and not only "testImplementation"
     // because it'll be added as "testImplementation"
     implementation(libs.bundles.testing)
+    implementation(libs.cashapp.molecule.runtime)
     implementation(libs.paparazzi)
 }
