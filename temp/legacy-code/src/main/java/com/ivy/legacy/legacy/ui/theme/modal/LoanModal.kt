@@ -280,7 +280,7 @@ fun BoxWithConstraintsScope.LoanModal(
             onAddNewAccount = {
                 accountModalData = AccountModalData(
                     account = null,
-                    baseCurrency = selectedAcc?.currency ?: "USD",
+                    baseCurrency = selectedAcc?.currency ?: getDefaultFIATCurrency().currencyCode,
                     balance = 0.0
                 )
             },

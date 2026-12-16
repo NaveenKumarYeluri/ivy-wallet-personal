@@ -8,7 +8,6 @@ import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.db.entity.SettingsEntity
 import com.ivy.data.model.primitive.AssetCode
 import kotlinx.coroutines.withContext
-import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -20,7 +19,7 @@ class CurrencyRepository @Inject constructor(
     private val dispatchersProvider: DispatchersProvider,
 ) {
     companion object {
-        const val FALLBACK_DEFAULT_CURRENCY = "USD"
+        const val FALLBACK_DEFAULT_CURRENCY = "INR"
     }
 
     private var baseCurrencyMemo: AssetCode? = null
@@ -36,7 +35,7 @@ class CurrencyRepository @Inject constructor(
     }
 
     private fun getDefaultFIATCurrency(): Currency? {
-        return Currency.getInstance(Locale.getDefault())
+        return Currency.getInstance(FALLBACK_DEFAULT_CURRENCY)
     }
 
     suspend fun setBaseBaseCurrency(newCurrency: AssetCode) {

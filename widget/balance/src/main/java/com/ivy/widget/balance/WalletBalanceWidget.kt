@@ -67,7 +67,7 @@ class WalletBalanceWidget(
             val prefs = currentState<Preferences>()
             val appLocked = prefs[booleanPreferencesKey(PrefsKey.APP_LOCKED)] ?: false
             val balance = prefs[doublePreferencesKey(PrefsKey.BALANCE)] ?: 0.00
-            val currency = prefs[stringPreferencesKey(PrefsKey.CURRENCY)] ?: "USD"
+            val currency = prefs[stringPreferencesKey(PrefsKey.CURRENCY)] ?: "INR"
             val income = prefs[doublePreferencesKey(PrefsKey.INCOME)] ?: 0.00
             val expense = prefs[doublePreferencesKey(PrefsKey.EXPENSE)] ?: 0.00
 
