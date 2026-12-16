@@ -27,6 +27,7 @@ class SharedPrefs @Inject constructor(
         const val HIDE_CURRENT_BALANCE = "hide_current_balance"
         const val HIDE_INCOME = "hide_income"
         const val TRANSFERS_AS_INCOME_EXPENSE = "transfers_as_inc_exp"
+        const val SHOW_QUICK_LOG = "show_quick_log"
         const val THEME_ACCENT_COLOR = "theme_accent_color"
         // ----------------------------- App Settings -----------------------------------------------
 

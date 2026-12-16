@@ -23,6 +23,7 @@ sealed interface SettingsEvent {
     data class SetHideIncome(val hideIncome: Boolean) : SettingsEvent
     data class SetTransfersAsIncomeExpense(val treatTransfersAsIncomeExpense: Boolean) :
         SettingsEvent
+    data class SetShowQuickLog(val showQuickLog: Boolean) : SettingsEvent
 
     data class SetStartDateOfMonth(val startDate: Int) : SettingsEvent
     data object DeleteCloudUserData : SettingsEvent

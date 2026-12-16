@@ -35,6 +35,7 @@ data class HomeState(
     val hideIncome: Boolean,
     val expanded: Boolean,
     val shouldShowAccountSpecificColorInTransactions: Boolean,
+    val showQuickLog: Boolean = true,
     val expenseTrendPercent: Double? = null,
     val incomeTrendPercent: Double? = null
 )

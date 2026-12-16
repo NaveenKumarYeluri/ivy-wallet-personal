@@ -264,6 +264,7 @@ fun BoxWithConstraintsScope.HomeUi(
             onManageTemplatesClick = {
                 manageTemplatesModalVisible = true
             },
+            showQuickLog = uiState.showQuickLog,
             expenseTrendPercent = uiState.expenseTrendPercent,
             incomeTrendPercent = uiState.incomeTrendPercent
         )
@@ -414,6 +415,7 @@ fun HomeLazyColumn(
     onTemplateClick: (QuickTemplate) -> Unit = {},
     onAddTemplateClick: () -> Unit = {},
     onManageTemplatesClick: () -> Unit = {},
+    showQuickLog: Boolean = true,
     expenseTrendPercent: Double? = null,
     incomeTrendPercent: Double? = null,
     modifier: Modifier = Modifier
@@ -475,14 +477,16 @@ fun HomeLazyColumn(
             TransactionsDividerLine()
         }
 
-        item {
-            QuickTemplatesRow(
-                templates = templates,
-                currency = baseData.baseCurrency,
-                onTemplateClick = onTemplateClick,
-                onAddTemplateClick = onAddTemplateClick,
-                onManageTemplatesClick = onManageTemplatesClick
-            )
+        if (showQuickLog) {
+            item {
+                QuickTemplatesRow(
+                    templates = templates,
+                    currency = baseData.baseCurrency,
+                    onTemplateClick = onTemplateClick,
+                    onAddTemplateClick = onAddTemplateClick,
+                    onManageTemplatesClick = onManageTemplatesClick
+                )
+            }
         }
 
         item {

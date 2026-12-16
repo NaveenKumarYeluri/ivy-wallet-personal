@@ -107,6 +107,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         hideIncome = uiState.hideIncome,
         progressState = uiState.progressState,
         treatTransfersAsIncomeExpense = uiState.treatTransfersAsIncomeExpense,
+        showQuickLog = uiState.showQuickLog,
         nameLocalAccount = uiState.name,
         startDateOfMonth = uiState.startDateOfMonth.toInt(),
         languageOptionVisible = uiState.languageOptionVisible,
@@ -152,6 +153,9 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetTreatTransfersAsIncExp = {
             viewModel.onEvent(SettingsEvent.SetTransfersAsIncomeExpense(it))
         },
+        onSetShowQuickLog = {
+            viewModel.onEvent(SettingsEvent.SetShowQuickLog(it))
+        },
         onDeleteAllUserData = {
             viewModel.onEvent(SettingsEvent.DeleteAllUserData)
         },
@@ -186,6 +190,7 @@ private fun BoxWithConstraintsScope.UI(
     hideIncome: Boolean = false,
     progressState: Boolean = false,
     treatTransfersAsIncomeExpense: Boolean = false,
+    showQuickLog: Boolean = true,
     onSetName: (String) -> Unit = {},
     onBackupData: () -> Unit = {},
     onBackupEncryptedVault: (String) -> Unit = {},
@@ -196,6 +201,7 @@ private fun BoxWithConstraintsScope.UI(
     onPickReminderTime: () -> Unit = {},
     onSendTestReminder: () -> Unit = {},
     onSetTreatTransfersAsIncExp: (Boolean) -> Unit = {},
+    onSetShowQuickLog: (Boolean) -> Unit = {},
     onSetHideCurrentBalance: (Boolean) -> Unit = {},
     onSetHideIncome: (Boolean) -> Unit = {},
     onSetStartDateOfMonth: (Int) -> Unit = {},
@@ -546,6 +552,16 @@ private fun BoxWithConstraintsScope.UI(
                 text = stringResource(R.string.transfers_as_income_expense),
                 description = stringResource(R.string.transfers_as_income_expense_description),
                 icon = R.drawable.ic_custom_transfer_m
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            AppSwitch(
+                lockApp = showQuickLog,
+                onSetLockApp = onSetShowQuickLog,
+                text = "Show Quick Log",
+                description = "Display quick transaction templates on Home",
+                icon = R.drawable.ic_vue_main_flash
             )
 
             Spacer(Modifier.height(12.dp))

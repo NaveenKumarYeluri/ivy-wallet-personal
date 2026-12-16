@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.viewModelScope
+import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.Transaction
 import com.ivy.base.legacy.TransactionHistoryItem
@@ -93,7 +94,8 @@ class HomeViewModel @Inject constructor(
     private val transactionMapper: TransactionMapper,
     private val timeProvider: TimeProvider,
     private val timeConverter: TimeConverter,
-    private val features: Features
+    private val features: Features,
+    private val sharedPrefs: SharedPrefs
 ) : ComposeViewModel<HomeState, HomeEvent>() {
     private var currentTheme by mutableStateOf(Theme.AUTO)
     private var name by mutableStateOf("")
@@ -137,6 +139,7 @@ class HomeViewModel @Inject constructor(
     private var expanded by mutableStateOf(true)
     private var expenseTrendPercent by mutableStateOf<Double?>(null)
     private var incomeTrendPercent by mutableStateOf<Double?>(null)
+    private var showQuickLog by mutableStateOf(true)
 
     @Composable
     override fun uiState(): HomeState {
@@ -160,6 +163,7 @@ class HomeViewModel @Inject constructor(
             expanded = getExpanded(),
             hideIncome = getHideIncome(),
             shouldShowAccountSpecificColorInTransactions = getShouldShowAccountSpecificColorInTransactions(),
+            showQuickLog = showQuickLog,
             expenseTrendPercent = expenseTrendPercent,
             incomeTrendPercent = incomeTrendPercent
         )
@@ -297,6 +301,7 @@ class HomeViewModel @Inject constructor(
         period = timePeriod
         this.hideBalance = hideBalance
         this.hideIncome = hideIncome
+        showQuickLog = sharedPrefs.getBoolean(SharedPrefs.SHOW_QUICK_LOG, true)
 
         // This method is used to restore the theme when user imports locally backed up data
         ivyContext.switchTheme(theme = settings.theme)

@@ -75,6 +75,7 @@ class SettingsViewModel @Inject constructor(
     private val hideCurrentBalance = mutableStateOf(false)
     private val hideIncome = mutableStateOf(false)
     private val treatTransfersAsIncomeExpense = mutableStateOf(false)
+    private val showQuickLog = mutableStateOf(true)
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
 
@@ -95,6 +96,7 @@ class SettingsViewModel @Inject constructor(
             reminderMinute = reminderMinute.intValue,
             hideCurrentBalance = getHideCurrentBalance(),
             treatTransfersAsIncomeExpense = getTreatTransfersAsIncomeExpense(),
+            showQuickLog = showQuickLog.value,
             startDateOfMonth = getStartDateOfMonth(),
             progressState = getProgressState(),
             hideIncome = getHideIncome(),
@@ -112,6 +114,7 @@ class SettingsViewModel @Inject constructor(
         initializeHideCurrentBalance()
         initializeHideIncome()
         initializeTransfersAsIncomeExpense()
+        initializeShowQuickLog()
         initializeStartDateOfMonth()
     }
 
@@ -165,6 +168,10 @@ class SettingsViewModel @Inject constructor(
     private fun initializeTransfersAsIncomeExpense() {
         treatTransfersAsIncomeExpense.value =
             sharedPrefs.getBoolean(SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE, false)
+    }
+
+    private fun initializeShowQuickLog() {
+        showQuickLog.value = sharedPrefs.getBoolean(SharedPrefs.SHOW_QUICK_LOG, true)
     }
 
     private suspend fun initializeStartDateOfMonth() {
@@ -261,6 +268,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetTransfersAsIncomeExpense -> setTransfersAsIncomeExpense(
                 event.treatTransfersAsIncomeExpense
             )
+
+            is SettingsEvent.SetShowQuickLog -> setShowQuickLog(event.showQuickLog)
 
             is SettingsEvent.SetStartDateOfMonth -> setStartDateOfMonth(event.startDate)
 
@@ -509,6 +518,14 @@ class SettingsViewModel @Inject constructor(
                 SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE,
                 treatTransfersAsIncomeExpense.value
             )
+        }
+    }
+
+    private fun setShowQuickLog(show: Boolean) {
+        showQuickLog.value = show
+
+        viewModelScope.launch {
+            sharedPrefs.putBoolean(SharedPrefs.SHOW_QUICK_LOG, show)
         }
     }
 
