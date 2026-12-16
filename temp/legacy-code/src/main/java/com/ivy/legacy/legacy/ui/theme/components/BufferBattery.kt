@@ -48,10 +48,10 @@ fun BufferBattery(
     val bufferExceeded = balance < buffer
 
     val leftToSpend = balance - buffer
-    val bufferExceededPercent = if (balance != 0.0) {
-        (balance - leftToSpend) / balance
-    } else {
-        1.0
+    val bufferExceededPercent = when {
+        buffer <= 0.0 -> 0.0
+        balance <= 0.0 -> 1.0
+        else -> ((balance - leftToSpend) / balance).coerceIn(0.0, 1.0)
     }
 
     val textColor = when {
