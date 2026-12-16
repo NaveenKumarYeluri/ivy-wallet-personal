@@ -19,6 +19,7 @@ paparazzi = "2.0.0-alpha05.1"
 # Android
 min-sdk = "28"
 compile-sdk = "37"
+compile-sdk-minor = "1"
 target-sdk = "36"
 version-name = "2026.11.12"
 version-code = "210"
