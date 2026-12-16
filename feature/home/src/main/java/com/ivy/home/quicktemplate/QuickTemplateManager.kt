@@ -15,7 +15,7 @@ class QuickTemplateManager @Inject constructor(
 
     fun getTemplates(): List<QuickTemplate> {
         val jsonString = sharedPrefs.getString(PREF_TEMPLATES, null)
-        if (jsonString.isNullOrBlank()) {
+        if (jsonString == null) {
             return QuickTemplate.DEFAULT_TEMPLATES
         }
         return try {
@@ -25,9 +25,9 @@ class QuickTemplateManager @Inject constructor(
                 val item = jsonArray.getJSONObject(i)
                 list.add(QuickTemplate.fromJson(item))
             }
-            if (list.isEmpty()) QuickTemplate.DEFAULT_TEMPLATES else list
+            list
         } catch (e: Exception) {
-            QuickTemplate.DEFAULT_TEMPLATES
+            emptyList()
         }
     }
 

@@ -149,30 +149,32 @@ fun QuickTemplatesRow(
             }
 
             // Also keep "+ New" at the end for easy access when scrolled right
-            Row(
-                modifier = Modifier
-                    .clip(UI.shapes.rFull)
-                    .background(UI.colors.medium.copy(alpha = 0.5f))
-                    .border(1.dp, UI.colors.primary.copy(alpha = 0.5f), UI.shapes.rFull)
-                    .clickable { onAddTemplateClick() }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "+",
-                    style = UI.typo.b2.style(
-                        color = UI.colors.primary,
-                        fontWeight = FontWeight.Bold
+            if (templates.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .clip(UI.shapes.rFull)
+                        .background(UI.colors.medium.copy(alpha = 0.5f))
+                        .border(1.dp, UI.colors.primary.copy(alpha = 0.5f), UI.shapes.rFull)
+                        .clickable { onAddTemplateClick() }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "+",
+                        style = UI.typo.b2.style(
+                            color = UI.colors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
-                )
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    text = "New",
-                    style = UI.typo.c.style(
-                        color = UI.colors.primary,
-                        fontWeight = FontWeight.Bold
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "New",
+                        style = UI.typo.c.style(
+                            color = UI.colors.primary,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
-                )
+                }
             }
         }
     }
@@ -651,6 +653,19 @@ fun BoxWithConstraintsScope.ManageTemplatesModal(
         }
 
         Spacer(Modifier.height(8.dp))
+
+        if (templates.isEmpty()) {
+            Text(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp, vertical = 16.dp),
+                text = "No quick log templates. Add a custom template or tap \"Reset to Defaults\" below.",
+                style = UI.typo.c.style(
+                    color = UI.colors.gray,
+                    fontWeight = FontWeight.SemiBold
+                )
+            )
+        }
 
         templates.forEach { template ->
             Row(
