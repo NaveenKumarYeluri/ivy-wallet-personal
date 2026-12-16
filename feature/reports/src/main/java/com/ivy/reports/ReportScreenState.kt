@@ -83,6 +83,7 @@ data class ReportScreenState(
     val overdueExpanded: Boolean = false,
     val filter: ReportFilter? = null,
     val loading: Boolean = false,
+    val isInitialLoading: Boolean = false,
     val accountIdFilters: ImmutableList<UUID> = persistentListOf(),
     val transactions: ImmutableList<com.ivy.base.legacy.Transaction> = persistentListOf(),
     val filterOverlayVisible: Boolean = false,

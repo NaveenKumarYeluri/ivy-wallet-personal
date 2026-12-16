@@ -133,6 +133,7 @@ class ReportViewModel @Inject constructor(
     private var upcomingExpanded by mutableStateOf(false)
     private var overdueExpanded by mutableStateOf(false)
     private var loading by mutableStateOf(false)
+    private var hasLoadedOnce by mutableStateOf(false)
     private var accountIdFilters by mutableStateOf<ImmutableList<UUID>>(persistentListOf())
     private var transactions by mutableStateOf<ImmutableList<LegacyTransaction>>(persistentListOf())
     private var filterOverlayVisible by mutableStateOf(false)
@@ -147,7 +148,11 @@ class ReportViewModel @Inject constructor(
     private var periodType by mutableStateOf(ReportPeriodType.MONTHLY)
     private var selectedYearMonth by mutableStateOf(YearMonth.now())
     private var selectedYear by mutableIntStateOf(Year.now().value)
-    private var periodLabel by mutableStateOf("")
+    private var periodLabel by mutableStateOf(
+        YearMonth.now().let {
+            "${it.month.getDisplayName(TextStyle.FULL, Locale.US)} ${it.year}"
+        }
+    )
     private var canGoForward by mutableStateOf(false)
     private var intervalGraphItems by mutableStateOf<ImmutableList<IntervalGraphItem>>(persistentListOf())
     private var pieChartMode by mutableStateOf(TransactionType.EXPENSE)
@@ -200,6 +205,7 @@ class ReportViewModel @Inject constructor(
             history = history,
             income = income,
             loading = loading,
+            isInitialLoading = !hasLoadedOnce,
             overdueExpanded = overdueExpanded,
             overdueExpenses = overdueExpenses,
             overdueIncome = overdueIncome,
@@ -313,6 +319,8 @@ class ReportViewModel @Inject constructor(
             savingsGoals = savingsGoalRepository.getAll()
             if (filter == null) {
                 recomputeDefaultReports()
+            } else {
+                hasLoadedOnce = true
             }
         }
     }
@@ -364,7 +372,9 @@ class ReportViewModel @Inject constructor(
 
     private suspend fun recomputeDefaultReports() {
         withContext(Dispatchers.IO) {
-            loading = true
+            if (hasLoadedOnce) {
+                loading = true
+            }
             val allTransactions = transactionRepository.findAll()
             val allAccounts = accountsAct(Unit)
             accounts = allAccounts.toImmutableList()
@@ -669,6 +679,7 @@ class ReportViewModel @Inject constructor(
             transactions = periodTrns.map { it.toLegacy(transactionMapper) }.toImmutableList()
             savingsGoals = savingsGoalRepository.getAll()
             loading = false
+            hasLoadedOnce = true
         }
     }
 

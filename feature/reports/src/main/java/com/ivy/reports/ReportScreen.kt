@@ -121,6 +121,33 @@ fun BoxWithConstraintsScope.ReportScreenContent(
     var monthYearPickerVisible by remember { mutableStateOf(false) }
     var yearPickerVisible by remember { mutableStateOf(false) }
 
+    if (state.isInitialLoading) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .systemBarsPadding()
+        ) {
+            Toolbar(
+                isTab = isTab,
+                hasActiveFilter = state.filter != null,
+                onExport = {
+                    onEventHandler.invoke(ReportScreenEvent.OnExport(context = context))
+                },
+                onShareSummary = {
+                    onEventHandler.invoke(ReportScreenEvent.OnShareSummary(context = context))
+                },
+                onFilter = {
+                    onEventHandler.invoke(
+                        ReportScreenEvent.OnFilterOverlayVisible(
+                            filterOverlayVisible = true
+                        )
+                    )
+                }
+            )
+        }
+        return
+    }
+
     if (state.loading) {
         Box(
             modifier = Modifier
@@ -185,7 +212,7 @@ fun BoxWithConstraintsScope.ReportScreenContent(
             item {
                 ReportPeriodSelector(
                     periodType = state.periodType,
-                    periodLabel = state.periodLabel.ifEmpty { "November 2026" },
+                    periodLabel = state.periodLabel,
                     canGoForward = state.canGoForward,
                     onSelectPeriodType = { onEventHandler.invoke(ReportScreenEvent.OnSelectPeriodType(it)) },
                     onPreviousPeriod = { onEventHandler.invoke(ReportScreenEvent.OnPreviousPeriod) },
