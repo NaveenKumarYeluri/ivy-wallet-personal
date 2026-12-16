@@ -158,7 +158,7 @@ tasks.withType<KotlinJvmCompile>().configureEach {
 configurations.matching {
     it.name.startsWith("hiltAnnotationProcessor") || it.name.startsWith("ksp")
 }.configureEach {
-    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.asProvider().get()}")
 }
 
 dependencies {
