@@ -247,7 +247,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.RestoreEncryptedVault -> restoreEncryptedVault(
                 context = event.context,
                 vaultUri = event.vaultUri,
-                password = event.password
+                password = event.password,
+                overwrite = event.overwrite
             )
             SettingsEvent.SwitchTheme -> switchTheme()
             is SettingsEvent.SetTheme -> setTheme(event.theme)
@@ -374,20 +375,35 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun restoreEncryptedVault(context: Context, vaultUri: Uri, password: String) {
+    private fun restoreEncryptedVault(
+        context: Context,
+        vaultUri: Uri,
+        password: String,
+        overwrite: Boolean
+    ) {
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 progressState.value = true
                 val result = backupDataUseCase.importEncryptedVault(
                     vaultUri = vaultUri,
-                    password = password.toCharArray()
+                    password = password.toCharArray(),
+                    overwrite = overwrite,
+                    restoreSettings = overwrite
                 ) {
+                }
+                if (overwrite) {
+                    onStart()
+                    ivyContext.initStartDayOfMonthInMemory(sharedPrefs = sharedPrefs)
                 }
                 progressState.value = false
                 sharedPrefs.putBoolean(SharedPrefs.DATA_BACKUP_COMPLETED, true)
                 ivyContext.dataBackupCompleted = true
 
                 uiThread {
+                    if (overwrite) {
+                        ivyContext.switchTheme(currentTheme.value)
+                        ivyContext.switchAccent(currentAccent.value)
+                    }
                     android.widget.Toast.makeText(
                         context,
                         "Vault restored successfully! (${result.transactionsImported} transactions, ${result.accountsImported} accounts)",

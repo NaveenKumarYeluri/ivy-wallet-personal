@@ -3,7 +3,10 @@ package com.ivy.importdata.csvimport.flow
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +37,8 @@ import com.ivy.navigation.CSVScreen
 import com.ivy.navigation.navigation
 import com.ivy.onboarding.components.OnboardingToolbar
 import com.ivy.ui.R
+import com.ivy.wallet.ui.theme.Red
+import com.ivy.wallet.ui.theme.White
 import com.ivy.wallet.ui.theme.components.GradientCutBottom
 import com.ivy.wallet.ui.theme.components.IvyIcon
 
@@ -42,6 +47,9 @@ import com.ivy.wallet.ui.theme.components.IvyIcon
 fun BoxWithConstraintsScope.ImportFrom(
     hasSkip: Boolean,
     launchedFromOnboarding: Boolean,
+    overwriteMode: Boolean = false,
+    onOverwriteModeChange: (Boolean) -> Unit = {},
+    onImportEncryptedVault: () -> Unit = {},
 
     onSkip: () -> Unit = {},
     onImportFrom: (ImportType) -> Unit = {},
@@ -84,6 +92,115 @@ fun BoxWithConstraintsScope.ImportFrom(
                     )
                 )
             }
+            Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(UI.shapes.r3)
+                    .background(UI.colors.medium, UI.shapes.r3)
+                    .clickable { onImportEncryptedVault() }
+                    .padding(vertical = 20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Spacer(Modifier.width(20.dp))
+
+                IvyIcon(
+                    modifier = Modifier.size(32.dp),
+                    icon = R.drawable.ic_vue_security_shield_security,
+                    tint = UI.colors.primary
+                )
+
+                Column(
+                    modifier = Modifier.padding(start = 16.dp, end = 24.dp)
+                ) {
+                    Text(
+                        text = "Encrypted Vault Backup (.ivybkp)",
+                        style = UI.typo.b2.style(
+                            fontWeight = FontWeight.Bold,
+                            color = UI.colors.pureInverse
+                        )
+                    )
+                    Text(
+                        text = "Decrypt & restore password-protected backup",
+                        style = UI.typo.c.style(
+                            color = UI.colors.gray
+                        )
+                    )
+                }
+            }
+
+            if (!launchedFromOnboarding) {
+                Spacer(Modifier.height(16.dp))
+
+                Text(
+                    modifier = Modifier.padding(horizontal = 32.dp),
+                    text = "Import mode",
+                    style = UI.typo.c.style(
+                        color = UI.colors.gray,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+
+                Spacer(Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(UI.shapes.rFull)
+                            .background(if (!overwriteMode) UI.colors.primary else UI.colors.medium)
+                            .clickable { onOverwriteModeChange(false) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Append data",
+                            style = UI.typo.b2.style(
+                                color = if (!overwriteMode) White else UI.colors.pureInverse,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(UI.shapes.rFull)
+                            .background(if (overwriteMode) Red else UI.colors.medium)
+                            .clickable { onOverwriteModeChange(true) }
+                            .padding(vertical = 10.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Overwrite data",
+                            style = UI.typo.b2.style(
+                                color = if (overwriteMode) White else UI.colors.pureInverse,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                }
+
+                if (overwriteMode) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                        text = "Existing data will be cleared before importing.",
+                        style = UI.typo.c.style(
+                            color = Red,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+            }
+
             Spacer(Modifier.height(16.dp))
         }
 

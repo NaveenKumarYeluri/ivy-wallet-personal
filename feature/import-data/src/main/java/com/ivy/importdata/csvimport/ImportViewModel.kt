@@ -2,6 +2,7 @@ package com.ivy.importdata.csvimport
 
 import android.content.Context
 import android.net.Uri
+import android.widget.Toast
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -22,6 +23,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import timber.log.Timber
+import javax.crypto.AEADBadTagException
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
@@ -46,6 +48,67 @@ class ImportViewModel @Inject constructor(
 
     private val _importResult = MutableLiveData<ImportResult>()
     val importResult = _importResult.asLiveData()
+
+    private val _overwriteExistingData = MutableLiveData(false)
+    val overwriteExistingData = _overwriteExistingData.asLiveData()
+
+    private val _pendingVaultUri = MutableLiveData<Uri?>(null)
+    val pendingVaultUri = _pendingVaultUri.asLiveData()
+
+    fun setOverwriteExistingData(overwrite: Boolean) {
+        _overwriteExistingData.value = overwrite
+    }
+
+    fun dismissVaultPasswordModal() {
+        _pendingVaultUri.value = null
+    }
+
+    fun selectEncryptedVault() {
+        ivyContext.openFile { fileUri ->
+            _pendingVaultUri.value = fileUri
+        }
+    }
+
+    fun importEncryptedVault(
+        context: Context,
+        vaultUri: Uri,
+        password: String,
+        overwrite: Boolean,
+        launchedFromOnboarding: Boolean
+    ) {
+        _pendingVaultUri.value = null
+        viewModelScope.launch {
+            TestIdlingResource.increment()
+            _importStep.value = ImportStep.LOADING
+            _importProgressPercent.value = 0
+
+            try {
+                _importResult.value = backupDataUseCase.importEncryptedVault(
+                    vaultUri = vaultUri,
+                    password = password.toCharArray(),
+                    overwrite = overwrite,
+                    restoreSettings = overwrite || launchedFromOnboarding
+                ) { progressPercent ->
+                    com.ivy.legacy.utils.uiThread {
+                        _importProgressPercent.value = (progressPercent * 100).roundToInt()
+                    }
+                }
+                _importStep.value = ImportStep.RESULT
+            } catch (e: Exception) {
+                Timber.e("Encrypted vault import failed: $e")
+                _importStep.value = ImportStep.IMPORT_FROM
+                val msg = when {
+                    e is AEADBadTagException || e.cause is AEADBadTagException ->
+                        "Invalid password or corrupted vault backup."
+                    e is SecurityException -> e.message ?: "Authentication failed."
+                    else -> "Failed to restore vault: ${e.localizedMessage ?: "Unknown error"}"
+                }
+                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            } finally {
+                TestIdlingResource.decrement()
+            }
+        }
+    }
 
     fun start(screen: ImportScreen) {
         nav.onBackPressed[screen] = {
@@ -72,20 +135,32 @@ class ImportViewModel @Inject constructor(
     }
 
     @ExperimentalStdlibApi
-    fun uploadFile(context: Context) {
+    fun uploadFile(context: Context, launchedFromOnboarding: Boolean = false) {
         val importType = importType.value ?: return
+        val overwrite = !launchedFromOnboarding && (_overwriteExistingData.value == true)
 
         ivyContext.openFile { fileUri ->
             viewModelScope.launch {
+                if (hasVaultExtension(context, fileUri)) {
+                    _pendingVaultUri.value = fileUri
+                    return@launch
+                }
+
                 TestIdlingResource.increment()
 
                 _importStep.value = ImportStep.LOADING
 
                 _importResult.value = if (hasCSVExtension(context, fileUri)) {
-                    restoreCSVFile(fileUri = fileUri, importType = importType)
+                    restoreCSVFile(
+                        fileUri = fileUri,
+                        importType = importType,
+                        overwrite = overwrite
+                    )
                 } else {
                     backupDataUseCase.importBackupFile(
-                        backupFileUri = fileUri
+                        backupFileUri = fileUri,
+                        overwrite = overwrite,
+                        restoreSettings = overwrite || launchedFromOnboarding
                     ) { progressPercent ->
                         com.ivy.legacy.utils.uiThread {
                             _importProgressPercent.value =
@@ -102,7 +177,11 @@ class ImportViewModel @Inject constructor(
     }
 
     @ExperimentalStdlibApi
-    private suspend fun restoreCSVFile(fileUri: Uri, importType: ImportType): ImportResult {
+    private suspend fun restoreCSVFile(
+        fileUri: Uri,
+        importType: ImportType,
+        overwrite: Boolean
+    ): ImportResult {
         return com.ivy.legacy.utils.ioThread {
             val rawCSV = fileReader.read(
                 uri = fileUri,
@@ -119,6 +198,10 @@ class ImportViewModel @Inject constructor(
                     categoriesImported = 0,
                     failedRows = persistentListOf()
                 )
+            }
+
+            if (overwrite) {
+                backupDataUseCase.clearAllData(clearSettings = false)
             }
 
             val normalizedCSV = csvNormalizer.normalize(
@@ -183,7 +266,12 @@ class ImportViewModel @Inject constructor(
         onboardingViewModel: OnboardingViewModel
     ) {
         if (screen.launchedFromOnboarding) {
-            val importSuccess = importResult.value?.transactionsImported?.let { it > 0 } ?: false
+            val result = importResult.value
+            val importSuccess = result != null && (
+                result.transactionsImported > 0 ||
+                    result.accountsImported > 0 ||
+                    result.categoriesImported > 0
+                )
             onboardingViewModel.importFinished(
                 success = importSuccess
             )
@@ -203,5 +291,13 @@ class ImportViewModel @Inject constructor(
     ): Boolean = com.ivy.legacy.utils.ioThread {
         val fileName = context.getFileName(fileUri)
         fileName?.endsWith(suffix = ".csv", ignoreCase = true) ?: false
+    }
+
+    private suspend fun hasVaultExtension(
+        context: Context,
+        fileUri: Uri
+    ): Boolean = com.ivy.legacy.utils.ioThread {
+        val fileName = context.getFileName(fileUri)
+        fileName?.endsWith(suffix = ".ivybkp", ignoreCase = true) ?: false
     }
 }

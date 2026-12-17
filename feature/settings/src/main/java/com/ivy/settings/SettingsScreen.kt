@@ -123,8 +123,15 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onBackupEncryptedVault = {
             viewModel.onEvent(SettingsEvent.BackupEncryptedVault(rootScreen, it))
         },
-        onRestoreEncryptedVault = { vaultUri, password ->
-            viewModel.onEvent(SettingsEvent.RestoreEncryptedVault(context, vaultUri, password))
+        onRestoreEncryptedVault = { vaultUri, password, overwrite ->
+            viewModel.onEvent(
+                SettingsEvent.RestoreEncryptedVault(
+                    context = context,
+                    vaultUri = vaultUri,
+                    password = password,
+                    overwrite = overwrite
+                )
+            )
         },
         onExportToCSV = {
             viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
@@ -194,7 +201,7 @@ private fun BoxWithConstraintsScope.UI(
     onSetName: (String) -> Unit = {},
     onBackupData: () -> Unit = {},
     onBackupEncryptedVault: (String) -> Unit = {},
-    onRestoreEncryptedVault: (Uri, String) -> Unit = { _, _ -> },
+    onRestoreEncryptedVault: (Uri, String, Boolean) -> Unit = { _, _, _ -> },
     onExportToCSV: () -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
     onSetShowNotifications: (Boolean) -> Unit = {},
@@ -622,7 +629,7 @@ private fun BoxWithConstraintsScope.UI(
         visible = vaultModalVisible,
         isRestore = false,
         dismiss = { vaultModalVisible = false }
-    ) { password ->
+    ) { password, _ ->
         onBackupEncryptedVault(password)
     }
 
@@ -633,9 +640,9 @@ private fun BoxWithConstraintsScope.UI(
             restoreVaultModalVisible = false
             pendingRestoreVaultUri = null
         }
-    ) { password ->
+    ) { password, overwrite ->
         pendingRestoreVaultUri?.let { uri ->
-            onRestoreEncryptedVault(uri, password)
+            onRestoreEncryptedVault(uri, password, overwrite)
         }
         pendingRestoreVaultUri = null
     }

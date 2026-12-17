@@ -104,6 +104,8 @@ class BackupDataUseCase @Inject constructor(
     suspend fun importEncryptedVault(
         vaultUri: Uri,
         password: CharArray,
+        overwrite: Boolean = false,
+        restoreSettings: Boolean = true,
         onProgress: suspend (progressPercent: Double) -> Unit
     ): ImportResult = withContext(dispatchersProvider.io) {
         return@withContext try {
@@ -113,12 +115,33 @@ class BackupDataUseCase @Inject constructor(
             val decryptedBytes = CryptoVault.decrypt(encryptedBytes, password)
             val jsonString = String(decryptedBytes, Charsets.UTF_8)
 
-            importJson(jsonString, onProgress, clearCacheDir = false)
+            importJson(
+                jsonString = jsonString,
+                onProgress = onProgress,
+                clearCacheDir = false,
+                overwrite = overwrite,
+                restoreSettings = restoreSettings
+            )
         } catch (e: Exception) {
             Timber.e("Vault import error: $e")
             throw e
         } finally {
             dataObserver.post(DataWriteEvent.AllDataChange)
+        }
+    }
+
+    suspend fun clearAllData(clearSettings: Boolean = true) = withContext(dispatchersProvider.io) {
+        transactionWriter.deleteAll()
+        accountRepository.deleteAll()
+        budgetWriter.deleteAll()
+        categoryWriter.deleteAll()
+        loanWriter.deleteAll()
+        loanRecordWriter.deleteAll()
+        plannedPaymentRuleWriter.deleteAll()
+        tagsWriter.deleteAll()
+        tagAssociationWriter.deleteAll()
+        if (clearSettings) {
+            settingsWriter.deleteAll()
         }
     }
 
@@ -305,6 +328,8 @@ class BackupDataUseCase @Inject constructor(
 
     suspend fun importBackupFile(
         backupFileUri: Uri,
+        overwrite: Boolean = false,
+        restoreSettings: Boolean = true,
         onProgress: suspend (progressPercent: Double) -> Unit
     ): ImportResult = withContext(dispatchersProvider.io) {
         return@withContext try {
@@ -314,7 +339,13 @@ class BackupDataUseCase @Inject constructor(
                 fileSystem.read(backupFileUri, Charsets.UTF_16).getOrNull()
             } ?: ""
 
-            importJson(jsonString, onProgress, clearCacheDir = true)
+            importJson(
+                jsonString = jsonString,
+                onProgress = onProgress,
+                clearCacheDir = true,
+                overwrite = overwrite,
+                restoreSettings = restoreSettings
+            )
         } catch (e: Exception) {
             Timber.e("Import error: $e")
             ImportResult(
@@ -363,14 +394,28 @@ class BackupDataUseCase @Inject constructor(
         jsonString: String,
         onProgress: suspend (Double) -> Unit = {},
         clearCacheDir: Boolean = false,
+        overwrite: Boolean = false,
+        restoreSettings: Boolean = true,
     ): ImportResult {
-        val modifiedJsonString = accommodateExistingAccountsAndCategories(jsonString)
-        val ivyWalletCompleteData = modifiedJsonString?.let {
-            json.decodeFromString<IvyWalletCompleteData>(it)
-        } ?: error("Failed to parse backup JSON.")
+        val ivyWalletCompleteData = if (overwrite) {
+            json.decodeFromString<IvyWalletCompleteData>(jsonString)
+        } else {
+            val modifiedJsonString = accommodateExistingAccountsAndCategories(jsonString)
+            modifiedJsonString?.let {
+                json.decodeFromString<IvyWalletCompleteData>(it)
+            } ?: error("Failed to parse backup JSON.")
+        }
+
+        if (overwrite) {
+            clearAllData(clearSettings = true)
+        }
 
         onProgress(0.4)
-        insertDataToDb(completeData = ivyWalletCompleteData, onProgress = onProgress)
+        insertDataToDb(
+            completeData = ivyWalletCompleteData,
+            onProgress = onProgress,
+            restoreSettings = restoreSettings || overwrite
+        )
         onProgress(1.0)
 
         if (clearCacheDir) {
@@ -402,7 +447,8 @@ class BackupDataUseCase @Inject constructor(
 
     private suspend fun insertDataToDb(
         completeData: IvyWalletCompleteData,
-        onProgress: suspend (progressPercent: Double) -> Unit = {}
+        onProgress: suspend (progressPercent: Double) -> Unit = {},
+        restoreSettings: Boolean = true
     ) {
         withContext(dispatchersProvider.io) {
             transactionWriter.saveMany(completeData.transactions)
@@ -440,11 +486,15 @@ class BackupDataUseCase @Inject constructor(
             val plannedPayments =
                 async { plannedPaymentRuleWriter.saveMany(completeData.plannedPaymentRules) }
             val settings = async {
-                settingsWriter.deleteAll()
-                settingsWriter.saveMany(completeData.settings)
+                if (restoreSettings) {
+                    settingsWriter.deleteAll()
+                    settingsWriter.saveMany(completeData.settings)
+                }
             }
 
-            restoreSharedPrefsData(completeData.sharedPrefs)
+            if (restoreSettings) {
+                restoreSharedPrefsData(completeData.sharedPrefs)
+            }
 
             plannedPayments.await()
             settings.await()
