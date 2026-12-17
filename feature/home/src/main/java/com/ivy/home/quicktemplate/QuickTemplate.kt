@@ -13,7 +13,8 @@ data class QuickTemplate(
     val categoryName: String? = null,
     val accountId: UUID? = null,
     val accountName: String? = null,
-    val emoji: String = "⚡"
+    val emoji: String = "⚡",
+    val iconName: String? = null
 ) {
     fun toJson(): JSONObject {
         return JSONObject().apply {
@@ -26,6 +27,7 @@ data class QuickTemplate(
             if (accountId != null) put("accountId", accountId.toString())
             if (accountName != null) put("accountName", accountName)
             put("emoji", emoji)
+            if (!iconName.isNullOrBlank()) put("iconName", iconName)
         }
     }
 
@@ -48,7 +50,8 @@ data class QuickTemplate(
                     try { UUID.fromString(it) } catch (e: Exception) { null }
                 },
                 accountName = json.optString("accountName").takeIf { it.isNotBlank() },
-                emoji = json.optString("emoji", "⚡")
+                emoji = json.optString("emoji", "⚡"),
+                iconName = json.optString("iconName").takeIf { it.isNotBlank() }
             )
         }
 

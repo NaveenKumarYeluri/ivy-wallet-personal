@@ -38,6 +38,7 @@ import com.ivy.legacy.legacy.ui.theme.modal.ModalNameInput
 import com.ivy.ui.R
 import com.ivy.wallet.ui.theme.Red
 import com.ivy.wallet.ui.theme.White
+import com.ivy.wallet.ui.theme.components.ItemIconS
 import com.ivy.wallet.ui.theme.components.IvyIcon
 import com.ivy.wallet.ui.theme.modal.IvyModal
 import com.ivy.wallet.ui.theme.modal.ModalPositiveButton
@@ -194,9 +195,9 @@ private fun QuickTemplateChip(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = template.emoji,
-            fontSize = 14.sp
+        QuickTemplateIcon(
+            iconName = template.iconName,
+            emoji = template.emoji
         )
         Spacer(Modifier.width(6.dp))
         Text(
@@ -216,6 +217,36 @@ private fun QuickTemplateChip(
                 )
             )
         }
+    }
+}
+
+@Composable
+private fun QuickTemplateIcon(
+    iconName: String?,
+    emoji: String,
+    modifier: Modifier = Modifier,
+    size: androidx.compose.ui.unit.Dp = 18.dp,
+    tint: androidx.compose.ui.graphics.Color = UI.colors.pureInverse,
+    emojiFontSize: androidx.compose.ui.unit.TextUnit = 14.sp
+) {
+    if (!iconName.isNullOrBlank()) {
+        ItemIconS(
+            modifier = modifier.size(size),
+            iconName = iconName,
+            tint = tint,
+            Default = {
+                Text(
+                    text = emoji,
+                    fontSize = emojiFontSize
+                )
+            }
+        )
+    } else {
+        Text(
+            modifier = modifier,
+            text = emoji,
+            fontSize = emojiFontSize
+        )
     }
 }
 
@@ -258,6 +289,14 @@ fun BoxWithConstraintsScope.CreateOrEditTemplateModal(
     var selectedEmoji by remember(visible, editingTemplate) {
         mutableStateOf(editingTemplate?.emoji ?: "☕")
     }
+    var selectedIconName by remember(visible, editingTemplate) {
+        mutableStateOf<String?>(editingTemplate?.iconName)
+    }
+    val usedCategoryIcons = remember(categories, editingTemplate) {
+        (categories.mapNotNull { it.icon?.id?.takeIf(String::isNotBlank) } +
+            listOfNotNull(editingTemplate?.iconName?.takeIf(String::isNotBlank)))
+            .distinct()
+    }
     var selectedType by remember(visible, editingTemplate) {
         mutableStateOf(editingTemplate?.type ?: TransactionType.EXPENSE)
     }
@@ -294,6 +333,7 @@ fun BoxWithConstraintsScope.CreateOrEditTemplateModal(
                             amount = amount,
                             type = selectedType,
                             emoji = selectedEmoji,
+                            iconName = selectedIconName,
                             categoryId = selectedCategoryId,
                             categoryName = selectedCategoryName,
                             accountId = selectedAccountId,
@@ -449,6 +489,9 @@ fun BoxWithConstraintsScope.CreateOrEditTemplateModal(
                             .clickable {
                                 selectedCategoryId = cat.id.value
                                 selectedCategoryName = cat.name.value
+                                cat.icon?.id?.takeIf(String::isNotBlank)?.let {
+                                    selectedIconName = it
+                                }
                             }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
@@ -535,7 +578,7 @@ fun BoxWithConstraintsScope.CreateOrEditTemplateModal(
             Spacer(Modifier.height(16.dp))
         }
 
-        // Emoji Picker
+        // Icon Picker (only icons used in user's categories)
         Text(
             modifier = Modifier.padding(horizontal = 32.dp),
             text = "Select Icon",
@@ -547,27 +590,66 @@ fun BoxWithConstraintsScope.CreateOrEditTemplateModal(
 
         Spacer(Modifier.height(8.dp))
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            PRESET_EMOJIS.forEach { emoji ->
-                val isSelected = emoji == selectedEmoji
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(UI.shapes.rFull)
-                        .background(if (isSelected) UI.colors.primary else UI.colors.medium)
-                        .clickable { selectedEmoji = emoji },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = emoji,
-                        fontSize = 18.sp
-                    )
+        if (usedCategoryIcons.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                usedCategoryIcons.forEach { iconId ->
+                    val isSelected = iconId == selectedIconName
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(UI.shapes.rFull)
+                            .background(if (isSelected) UI.colors.primary else UI.colors.medium)
+                            .clickable { selectedIconName = iconId },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ItemIconS(
+                            modifier = Modifier.size(22.dp),
+                            iconName = iconId,
+                            tint = if (isSelected) White else UI.colors.pureInverse
+                        )
+                    }
+                }
+            }
+        } else {
+            Text(
+                modifier = Modifier.padding(horizontal = 32.dp),
+                text = "Icons used in your categories will appear here.",
+                style = UI.typo.c.style(color = UI.colors.gray)
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PRESET_EMOJIS.forEach { emoji ->
+                    val isSelected = selectedIconName == null && emoji == selectedEmoji
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(UI.shapes.rFull)
+                            .background(if (isSelected) UI.colors.primary else UI.colors.medium)
+                            .clickable {
+                                selectedIconName = null
+                                selectedEmoji = emoji
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = emoji,
+                            fontSize = 18.sp
+                        )
+                    }
                 }
             }
         }
@@ -682,9 +764,11 @@ fun BoxWithConstraintsScope.ManageTemplatesModal(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = template.emoji,
-                        fontSize = 20.sp
+                    QuickTemplateIcon(
+                        iconName = template.iconName,
+                        emoji = template.emoji,
+                        size = 24.dp,
+                        emojiFontSize = 20.sp
                     )
                     Spacer(Modifier.width(10.dp))
                     Column {
