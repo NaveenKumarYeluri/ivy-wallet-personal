@@ -7,9 +7,19 @@ import com.ivy.domain.RootScreen
 sealed interface SettingsEvent {
     data class SetCurrency(val newCurrency: String) : SettingsEvent
     data class SetName(val newName: String) : SettingsEvent
-    data class ExportToCsv(val rootScreen: RootScreen) : SettingsEvent
-    data class BackupData(val rootScreen: RootScreen) : SettingsEvent
-    data class BackupEncryptedVault(val rootScreen: RootScreen, val password: String) : SettingsEvent
+    data class ExportToCsv(
+        val rootScreen: RootScreen,
+        val exportRange: ExportDateRange = ExportDateRange()
+    ) : SettingsEvent
+    data class BackupData(
+        val rootScreen: RootScreen,
+        val exportRange: ExportDateRange = ExportDateRange()
+    ) : SettingsEvent
+    data class BackupEncryptedVault(
+        val rootScreen: RootScreen,
+        val password: String,
+        val exportRange: ExportDateRange = ExportDateRange()
+    ) : SettingsEvent
     data class RestoreEncryptedVault(
         val context: android.content.Context,
         val vaultUri: android.net.Uri,

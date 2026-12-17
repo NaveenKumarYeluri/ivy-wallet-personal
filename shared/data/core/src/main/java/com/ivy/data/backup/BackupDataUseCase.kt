@@ -44,6 +44,7 @@ import kotlinx.serialization.json.Json
 import timber.log.Timber
 import java.io.File
 import java.io.FileOutputStream
+import java.time.Instant
 import java.util.UUID
 import javax.inject.Inject
 
@@ -79,9 +80,14 @@ class BackupDataUseCase @Inject constructor(
     private val tagAssociationWriter: WriteTagAssociationDao
 ) {
     suspend fun exportToFile(
-        zipFileUri: Uri
+        zipFileUri: Uri,
+        startInstant: Instant? = null,
+        endInstant: Instant? = null
     ) {
-        val jsonString = generateJsonBackup()
+        val jsonString = generateJsonBackup(
+            startInstant = startInstant,
+            endInstant = endInstant
+        )
         val file = createJsonDataFile(jsonString)
         zip(context = context, zipFileUri, listOf(file))
         clearCacheDir()
@@ -89,9 +95,14 @@ class BackupDataUseCase @Inject constructor(
 
     suspend fun exportEncryptedVault(
         vaultUri: Uri,
-        password: CharArray
+        password: CharArray,
+        startInstant: Instant? = null,
+        endInstant: Instant? = null
     ) = withContext(dispatchersProvider.io) {
-        val jsonString = generateJsonBackup()
+        val jsonString = generateJsonBackup(
+            startInstant = startInstant,
+            endInstant = endInstant
+        )
         val plainBytes = jsonString.toByteArray(Charsets.UTF_8)
         val encryptedBytes = CryptoVault.encrypt(plainBytes, password)
 
@@ -156,7 +167,10 @@ class BackupDataUseCase @Inject constructor(
         return file
     }
 
-    suspend fun generateJsonBackup(): String {
+    suspend fun generateJsonBackup(
+        startInstant: Instant? = null,
+        endInstant: Instant? = null
+    ): String {
         return withContext(dispatchersProvider.io) {
             val accounts = async { accountDao.findAll() }
             val budgets = async { budgetDao.findAll() }
@@ -171,6 +185,26 @@ class BackupDataUseCase @Inject constructor(
             val tags = async { tagsReader.findAll() }
             val tagAssociations = async { tagAssociationReader.findAll() }
 
+            val allTransactions = transactions.await()
+            val isFiltered = startInstant != null || endInstant != null
+            val exportedTransactions = if (!isFiltered) {
+                allTransactions
+            } else {
+                allTransactions.filter { trn ->
+                    val ts = trn.dateTime ?: trn.dueDate ?: return@filter false
+                    val afterStart = startInstant == null || !ts.isBefore(startInstant)
+                    val beforeEnd = endInstant == null || !ts.isAfter(endInstant)
+                    afterStart && beforeEnd
+                }
+            }
+            val allTagAssociations = tagAssociations.await()
+            val exportedTagAssociations = if (!isFiltered) {
+                allTagAssociations
+            } else {
+                val txIds = exportedTransactions.map { it.id }.toHashSet()
+                allTagAssociations.filter { it.associatedId in txIds }
+            }
+
             val completeData = IvyWalletCompleteData(
                 accounts = accounts.await(),
                 budgets = budgets.await(),
@@ -179,10 +213,10 @@ class BackupDataUseCase @Inject constructor(
                 loans = loans.await(),
                 plannedPaymentRules = plannedPaymentRules.await(),
                 settings = settings.await(),
-                transactions = transactions.await(),
+                transactions = exportedTransactions,
                 sharedPrefs = sharedPrefs.await(),
                 tags = tags.await(),
-                tagAssociations = tagAssociations.await()
+                tagAssociations = exportedTagAssociations
             )
 
             json.encodeToString(completeData)

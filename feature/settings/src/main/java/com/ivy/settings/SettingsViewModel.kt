@@ -241,9 +241,13 @@ class SettingsViewModel @Inject constructor(
         when (event) {
             is SettingsEvent.SetCurrency -> setCurrency(event.newCurrency)
             is SettingsEvent.SetName -> setName(event.newName)
-            is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen)
-            is SettingsEvent.BackupData -> exportToZip(event.rootScreen)
-            is SettingsEvent.BackupEncryptedVault -> exportToEncryptedVault(event.rootScreen, event.password)
+            is SettingsEvent.ExportToCsv -> exportToCSV(event.rootScreen, event.exportRange)
+            is SettingsEvent.BackupData -> exportToZip(event.rootScreen, event.exportRange)
+            is SettingsEvent.BackupEncryptedVault -> exportToEncryptedVault(
+                event.rootScreen,
+                event.password,
+                event.exportRange
+            )
             is SettingsEvent.RestoreEncryptedVault -> restoreEncryptedVault(
                 context = event.context,
                 vaultUri = event.vaultUri,
@@ -308,15 +312,24 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun exportToCSV(rootScreen: RootScreen) {
+    private fun exportToCSV(rootScreen: RootScreen, exportRange: ExportDateRange) {
         ivyContext.createNewFile(
-            "IvyWalletExport_${
+            "IvyWalletExport${exportRange.fileSuffix}_${
                 timeNowUTC().getISOFormattedDateTime()
             }.csv"
         ) { fileUri ->
             viewModelScope.launch {
+                val start = exportRange.startInstant
+                val end = exportRange.endInstant
                 exportCsvUseCase.exportToFile(
-                    outputFile = fileUri
+                    outputFile = fileUri,
+                    exportScope = {
+                        if (start != null && end != null) {
+                            findAllBetween(startDate = start, endDate = end)
+                        } else {
+                            findAll()
+                        }
+                    }
                 )
 
                 rootScreen.shareCSVFile(
@@ -326,15 +339,19 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun exportToZip(rootScreen: RootScreen) {
+    private fun exportToZip(rootScreen: RootScreen, exportRange: ExportDateRange) {
         ivyContext.createNewFile(
-            "IvyWalletBackup_${
+            "IvyWalletBackup${exportRange.fileSuffix}_${
                 timeNowUTC().getISOFormattedDateTime()
             }.zip"
         ) { fileUri ->
             viewModelScope.launch(Dispatchers.IO) {
                 progressState.value = true
-                backupDataUseCase.exportToFile(zipFileUri = fileUri)
+                backupDataUseCase.exportToFile(
+                    zipFileUri = fileUri,
+                    startInstant = exportRange.startInstant,
+                    endInstant = exportRange.endInstant
+                )
                 progressState.value = false
 
                 sharedPrefs.putBoolean(SharedPrefs.DATA_BACKUP_COMPLETED, true)
@@ -349,9 +366,13 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    private fun exportToEncryptedVault(rootScreen: RootScreen, password: String) {
+    private fun exportToEncryptedVault(
+        rootScreen: RootScreen,
+        password: String,
+        exportRange: ExportDateRange
+    ) {
         ivyContext.createNewFile(
-            "IvyWalletVault_${
+            "IvyWalletVault${exportRange.fileSuffix}_${
                 timeNowUTC().getISOFormattedDateTime()
             }.ivybkp"
         ) { fileUri ->
@@ -359,7 +380,9 @@ class SettingsViewModel @Inject constructor(
                 progressState.value = true
                 backupDataUseCase.exportEncryptedVault(
                     vaultUri = fileUri,
-                    password = password.toCharArray()
+                    password = password.toCharArray(),
+                    startInstant = exportRange.startInstant,
+                    endInstant = exportRange.endInstant
                 )
                 progressState.value = false
 

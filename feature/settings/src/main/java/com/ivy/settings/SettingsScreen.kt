@@ -117,11 +117,11 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onSetName = {
             viewModel.onEvent(SettingsEvent.SetName(it))
         },
-        onBackupData = {
-            viewModel.onEvent(SettingsEvent.BackupData(rootScreen))
+        onBackupData = { exportRange ->
+            viewModel.onEvent(SettingsEvent.BackupData(rootScreen, exportRange))
         },
-        onBackupEncryptedVault = {
-            viewModel.onEvent(SettingsEvent.BackupEncryptedVault(rootScreen, it))
+        onBackupEncryptedVault = { password, exportRange ->
+            viewModel.onEvent(SettingsEvent.BackupEncryptedVault(rootScreen, password, exportRange))
         },
         onRestoreEncryptedVault = { vaultUri, password, overwrite ->
             viewModel.onEvent(
@@ -133,8 +133,8 @@ fun BoxWithConstraintsScope.SettingsScreen() {
                 )
             )
         },
-        onExportToCSV = {
-            viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen))
+        onExportToCSV = { exportRange ->
+            viewModel.onEvent(SettingsEvent.ExportToCsv(rootScreen, exportRange))
         },
         onSetLockApp = {
             viewModel.onEvent(SettingsEvent.SetLockApp(it))
@@ -199,10 +199,10 @@ private fun BoxWithConstraintsScope.UI(
     treatTransfersAsIncomeExpense: Boolean = false,
     showQuickLog: Boolean = true,
     onSetName: (String) -> Unit = {},
-    onBackupData: () -> Unit = {},
-    onBackupEncryptedVault: (String) -> Unit = {},
+    onBackupData: (ExportDateRange) -> Unit = {},
+    onBackupEncryptedVault: (String, ExportDateRange) -> Unit = { _, _ -> },
     onRestoreEncryptedVault: (Uri, String, Boolean) -> Unit = { _, _, _ -> },
-    onExportToCSV: () -> Unit = {},
+    onExportToCSV: (ExportDateRange) -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
     onSetShowNotifications: (Boolean) -> Unit = {},
     onPickReminderTime: () -> Unit = {},
@@ -227,6 +227,8 @@ private fun BoxWithConstraintsScope.UI(
     var vaultModalVisible by remember { mutableStateOf(false) }
     var restoreVaultModalVisible by remember { mutableStateOf(false) }
     var pendingRestoreVaultUri by remember { mutableStateOf<Uri?>(null) }
+    var pendingExportAction by remember { mutableStateOf<String?>(null) }
+    var pendingVaultExportRange by remember { mutableStateOf(ExportDateRange()) }
     val ivyCtx = com.ivy.legacy.ivyWalletCtx()
     val nav = navigation()
 
@@ -293,7 +295,7 @@ private fun BoxWithConstraintsScope.UI(
 
             val nav = navigation()
             ExportCSV {
-                onExportToCSV()
+                pendingExportAction = "csv"
             }
 
             Spacer(Modifier.height(12.dp))
@@ -303,7 +305,7 @@ private fun BoxWithConstraintsScope.UI(
                 text = stringResource(R.string.backup_data),
                 iconPadding = 8.dp
             ) {
-                onBackupData()
+                pendingExportAction = "zip"
             }
 
             Spacer(Modifier.height(12.dp))
@@ -314,7 +316,7 @@ private fun BoxWithConstraintsScope.UI(
                 description = "AES-256 password-protected backup (.ivybkp)",
                 iconPadding = 8.dp
             ) {
-                vaultModalVisible = true
+                pendingExportAction = "vault"
             }
 
             Spacer(Modifier.height(12.dp))
@@ -625,12 +627,32 @@ private fun BoxWithConstraintsScope.UI(
         onSetName(it)
     }
 
+    ExportRangeModal(
+        visible = pendingExportAction != null,
+        title = when (pendingExportAction) {
+            "csv" -> "Export CSV Range"
+            "zip" -> "Backup ZIP Range"
+            else -> "Encrypted Vault Range"
+        },
+        dismiss = { pendingExportAction = null }
+    ) { range ->
+        when (pendingExportAction) {
+            "csv" -> onExportToCSV(range)
+            "zip" -> onBackupData(range)
+            "vault" -> {
+                pendingVaultExportRange = range
+                vaultModalVisible = true
+            }
+        }
+        pendingExportAction = null
+    }
+
     VaultPasswordModal(
         visible = vaultModalVisible,
         isRestore = false,
         dismiss = { vaultModalVisible = false }
     ) { password, _ ->
-        onBackupEncryptedVault(password)
+        onBackupEncryptedVault(password, pendingVaultExportRange)
     }
 
     VaultPasswordModal(
