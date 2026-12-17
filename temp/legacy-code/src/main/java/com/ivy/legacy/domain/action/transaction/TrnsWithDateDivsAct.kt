@@ -23,11 +23,12 @@ class TrnsWithDateDivsAct @Inject constructor(
 ) : FPAction<TrnsWithDateDivsAct.Input, List<TransactionHistoryItem>>() {
 
     override suspend fun Input.compose(): suspend () -> List<TransactionHistoryItem> = suspend {
+        val accountsById = accountDao.findAll().associate { it.id to it.toLegacyDomain() }
         transactionsWithDateDividers(
             transactions = transactions,
             baseCurrencyCode = baseCurrency,
             getTags = { tagIds -> tagRepository.findByIds(tagIds) },
-            getAccount = accountDao::findById then { it?.toLegacyDomain() },
+            getAccount = { accountId -> accountsById[accountId] },
             accountRepository = accountRepository,
             exchange = ::actInput then exchangeAct
         )
@@ -47,11 +48,12 @@ class LegacyTrnsWithDateDivsAct @Inject constructor(
 ) : FPAction<LegacyTrnsWithDateDivsAct.Input, List<TransactionHistoryItem>>() {
 
     override suspend fun Input.compose(): suspend () -> List<TransactionHistoryItem> = suspend {
+        val accountsById = accountDao.findAll().associate { it.id to it.toLegacyDomain() }
         LegacyTrnDateDividers.transactionsWithDateDividers(
             transactions = transactions,
             baseCurrencyCode = baseCurrency,
 
-            getAccount = accountDao::findById then { it?.toLegacyDomain() },
+            getAccount = { accountId -> accountsById[accountId] },
             exchange = ::actInput then exchangeAct,
             timeConverter = timeConverter,
         )

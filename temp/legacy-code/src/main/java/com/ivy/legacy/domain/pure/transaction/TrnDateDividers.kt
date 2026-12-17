@@ -89,8 +89,9 @@ suspend fun transactionsWithDateDividers(
             // Required to be interoperable with [TransactionHistoryItem]
             val legacyTransactionsForDate = with(transactionsMapper) {
                 transactionsForDate.map {
+                    val tags = if (it.tags.isEmpty()) emptyList() else getTags(it.tags)
                     it.toEntity()
-                        .toLegacyDomain(tags = getTags(it.tags).toImmutableLegacyTags())
+                        .toLegacyDomain(tags = tags.toImmutableLegacyTags())
                 }
             }
             listOf<TransactionHistoryItem>(

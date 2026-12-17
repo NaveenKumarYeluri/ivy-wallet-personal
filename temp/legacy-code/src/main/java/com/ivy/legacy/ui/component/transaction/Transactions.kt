@@ -219,7 +219,8 @@ private fun LazyListScope.trnItems(
 ) {
     items(
         items = transactions,
-        key = { it.id }
+        key = { it.id },
+        contentType = { "transaction" }
     ) {
         val nav = navigation()
         TransactionCard(
@@ -254,7 +255,14 @@ private fun LazyListScope.historySection(
                 when (it) {
                     is Transaction -> it.id.toString()
                     is TransactionHistoryDateDivider -> it.date.toString()
-                    else -> "unknown"
+                    else -> "unknown_${it.hashCode()}"
+                }
+            },
+            contentType = {
+                when (it) {
+                    is Transaction -> "transaction"
+                    is TransactionHistoryDateDivider -> "date_divider"
+                    else -> "other"
                 }
             }
         ) {

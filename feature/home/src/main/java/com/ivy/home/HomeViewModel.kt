@@ -62,6 +62,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
@@ -314,9 +316,20 @@ class HomeViewModel @Inject constructor(
                 timeProvider = timeProvider
             ).toUTCCloseTimeRange()
         )
-    } then ::loadAppBaseData then ::loadIncomeExpenseBalance then
-            ::loadBuffer then ::loadTrnHistory then
-            ::loadDueTrns thenInvokeAfter ::loadCustomerJourney
+    } then ::loadAppBaseData thenInvokeAfter { baseTuple ->
+        val (settings, timeRange, _) = baseTuple
+        val baseAndRange = settings.baseCurrency to timeRange
+        coroutineScope {
+            val incomeBalanceJob = async { loadBuffer(loadIncomeExpenseBalance(baseTuple)) }
+            val historyJob = async { loadTrnHistory(baseAndRange) }
+            val dueJob = async { loadDueTrns(baseAndRange) }
+            val cjJob = async { loadCustomerJourney(Unit) }
+            incomeBalanceJob.await()
+            historyJob.await()
+            dueJob.await()
+            cjJob.await()
+        }
+    }
 
     private suspend fun loadAppBaseData(
         input: Pair<Settings, ClosedTimeRange>
@@ -344,32 +357,43 @@ class HomeViewModel @Inject constructor(
     ): Triple<Settings, ClosedTimeRange, BigDecimal> {
         val (settings, timeRange, accounts) = input
 
-        val incomeExpense = calcIncomeExpenseAct(
-            CalcIncomeExpenseAct.Input(
-                baseCurrency = settings.baseCurrency,
-                accounts = accounts,
-                range = timeRange
-            )
-        )
-
-        val prevPeriod = period.previousMonthPeriod()
-        val prevStats = prevPeriod?.let { prevP ->
-            try {
-                val prevRange = prevP.toRange(
-                    startDateOfMonth = ivyContext.startDayOfMonth,
-                    timeConverter = timeConverter,
-                    timeProvider = timeProvider
-                ).toUTCCloseTimeRange()
+        val (incomeExpense, balanceAmount, prevStats) = coroutineScope {
+            val statsDeferred = async {
                 calcIncomeExpenseAct(
                     CalcIncomeExpenseAct.Input(
                         baseCurrency = settings.baseCurrency,
                         accounts = accounts,
-                        range = prevRange
+                        range = timeRange
                     )
                 )
-            } catch (e: Exception) {
-                null
             }
+            val balanceDeferred = async {
+                calcWalletBalanceAct(
+                    CalcWalletBalanceAct.Input(baseCurrency = settings.baseCurrency)
+                )
+            }
+            val prevStatsDeferred = async {
+                val prevPeriod = period.previousMonthPeriod()
+                prevPeriod?.let { prevP ->
+                    try {
+                        val prevRange = prevP.toRange(
+                            startDateOfMonth = ivyContext.startDayOfMonth,
+                            timeConverter = timeConverter,
+                            timeProvider = timeProvider
+                        ).toUTCCloseTimeRange()
+                        calcIncomeExpenseAct(
+                            CalcIncomeExpenseAct.Input(
+                                baseCurrency = settings.baseCurrency,
+                                accounts = accounts,
+                                range = prevRange
+                            )
+                        )
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+            }
+            Triple(statsDeferred.await(), balanceDeferred.await(), prevStatsDeferred.await())
         }
 
         expenseTrendPercent = if (prevStats != null && prevStats.expense > BigDecimal.ZERO) {
@@ -387,10 +411,6 @@ class HomeViewModel @Inject constructor(
         } else {
             null
         }
-
-        val balanceAmount = calcWalletBalanceAct(
-            CalcWalletBalanceAct.Input(baseCurrency = settings.baseCurrency)
-        )
 
         balance = balanceAmount
         stats = incomeExpense

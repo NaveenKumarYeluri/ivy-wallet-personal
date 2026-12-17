@@ -192,18 +192,14 @@ class AccountsViewModel @Inject constructor(
             )
         )
 
-        val totalBalanceWithExcludedAccounts = calcWalletBalanceAct(
-            CalcWalletBalanceAct.Input(
-                baseCurrency = baseCurrencyCode,
-                withExcluded = true
-            )
-        ).toDouble()
+        // Reuse the already-computed account balances instead of scanning all transactions twice more.
+        val totalBalanceWithExcludedAccounts = accountsDataList.sumOf {
+            it.balanceBaseCurrency ?: it.balance
+        }
 
-        val totalBalanceWithoutExcludedAccounts = calcWalletBalanceAct(
-            CalcWalletBalanceAct.Input(
-                baseCurrency = baseCurrencyCode
-            )
-        ).toDouble()
+        val totalBalanceWithoutExcludedAccounts = accountsDataList
+            .filter { it.account.includeInBalance }
+            .sumOf { it.balanceBaseCurrency ?: it.balance }
 
         baseCurrency = baseCurrencyCode
         accountsData = accountsDataList

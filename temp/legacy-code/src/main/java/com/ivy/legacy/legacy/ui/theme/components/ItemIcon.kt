@@ -196,6 +196,9 @@ fun getCustomIconIdS(
     )?.iconId ?: defaultIcon
 }
 
+private val customIconInfoCache = java.util.concurrent.ConcurrentHashMap<String, IconInfo>()
+private val customIconMissCache = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
 @Deprecated("Old design system. Use `:ivy-design` and Material3")
 fun getCustomIconId(
     context: Context,
@@ -210,12 +213,16 @@ fun getCustomIconId(
     }
 
     return iconName?.let {
-        try {
-            val iconNameNormalized = iconName
-                .replace(" ", "")
-                .trim()
-                .toLowerCaseLocal()
+        val iconNameNormalized = iconName
+            .replace(" ", "")
+            .trim()
+            .toLowerCaseLocal()
+        val cacheKey = "${size}_$iconNameNormalized"
 
+        customIconInfoCache[cacheKey]?.let { return@let it }
+        if (customIconMissCache.contains(cacheKey)) return@let null
+
+        val resolved = try {
             val itemId = context.resources.getIdentifier(
                 "ic_custom_${iconNameNormalized}_$size",
                 "drawable",
@@ -240,6 +247,13 @@ fun getCustomIconId(
                 iconStyle = iconStyle
             )
         }
+
+        if (resolved != null) {
+            customIconInfoCache[cacheKey] = resolved
+        } else {
+            customIconMissCache.add(cacheKey)
+        }
+        resolved
     }
 }
 

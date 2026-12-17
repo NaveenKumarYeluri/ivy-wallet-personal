@@ -102,6 +102,13 @@ fun TransactionCard(
     onSkipTransaction: (Transaction) -> Unit = {},
     onClick: (Transaction) -> Unit,
 ) {
+    val account = remember(baseData.accounts, transaction.accountId) {
+        baseData.accounts.find { it.id == transaction.accountId }
+    }
+    val toAccount = remember(baseData.accounts, transaction.toAccountId) {
+        baseData.accounts.find { it.id == transaction.toAccountId }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -109,21 +116,15 @@ fun TransactionCard(
             .padding(top = 12.dp)
             .clip(UI.shapes.r4)
             .clickable {
-                if (baseData.accounts.find { it.id == transaction.accountId } != null) {
+                if (account != null) {
                     onClick(transaction)
                 }
             }
             .background(UI.colors.medium, UI.shapes.r4)
             .testTag("transaction_card")
     ) {
-        // TODO: Optimize this
-        val transactionCurrency =
-            baseData.accounts.find { it.id == transaction.accountId }?.currency
-                ?: baseData.baseCurrency
-
-        val toAccountCurrency =
-            baseData.accounts.find { it.id == transaction.toAccountId }?.currency
-                ?: baseData.baseCurrency
+        val transactionCurrency = account?.currency ?: baseData.baseCurrency
+        val toAccountCurrency = toAccount?.currency ?: baseData.baseCurrency
 
         Spacer(Modifier.height(20.dp))
 
