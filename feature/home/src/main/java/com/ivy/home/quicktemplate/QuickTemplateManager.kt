@@ -10,7 +10,7 @@ class QuickTemplateManager @Inject constructor(
     private val sharedPrefs: SharedPrefs
 ) {
     companion object {
-        private const val PREF_TEMPLATES = "quick_transaction_templates_v1"
+        private const val PREF_TEMPLATES = SharedPrefs.QUICK_TRANSACTION_TEMPLATES
     }
 
     fun getTemplates(): List<QuickTemplate> {

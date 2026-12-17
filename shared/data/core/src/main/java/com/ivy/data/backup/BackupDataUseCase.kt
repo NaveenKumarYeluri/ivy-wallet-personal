@@ -3,12 +3,15 @@ package com.ivy.data.backup
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
 import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.unzip
 import com.ivy.base.legacy.zip
 import com.ivy.base.threading.DispatchersProvider
 import com.ivy.data.DataObserver
 import com.ivy.data.DataWriteEvent
+import com.ivy.data.datastore.dataStore
 import com.ivy.data.db.dao.read.AccountDao
 import com.ivy.data.db.dao.read.BudgetDao
 import com.ivy.data.db.dao.read.CategoryDao
@@ -34,6 +37,7 @@ import com.ivy.data.repository.mapper.AccountMapper
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -162,21 +166,141 @@ class BackupDataUseCase @Inject constructor(
         }
     }
 
-    private fun getSharedPrefsData(): HashMap<String, String> {
+    private companion object {
+        private const val DATASTORE_BOOL_PREFIX = "ds_bool:"
+        private const val SAVINGS_GOALS_PREFS = "ivy_savings_goals"
+        private const val SAVINGS_GOALS_KEY = "savings_goals_list"
+        private const val SAVINGS_GOALS_BACKUP_KEY = "savings_goals_json"
+    }
+
+    private suspend fun getSharedPrefsData(): HashMap<String, String> {
         val hashmap = HashMap<String, String>()
         hashmap[SharedPrefs.SHOW_NOTIFICATIONS] =
             sharedPrefs.getBoolean(SharedPrefs.SHOW_NOTIFICATIONS, true).toString()
-
+        hashmap[SharedPrefs.REMINDER_HOUR] =
+            sharedPrefs.getInt(SharedPrefs.REMINDER_HOUR, 20).toString()
+        hashmap[SharedPrefs.REMINDER_MINUTE] =
+            sharedPrefs.getInt(SharedPrefs.REMINDER_MINUTE, 0).toString()
         hashmap[SharedPrefs.APP_LOCK_ENABLED] =
             sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ENABLED, false).toString()
-
+        hashmap[SharedPrefs.APP_LOCK_ONLY_ON_SCREEN_OFF] =
+            sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ONLY_ON_SCREEN_OFF, false).toString()
         hashmap[SharedPrefs.HIDE_CURRENT_BALANCE] =
             sharedPrefs.getBoolean(SharedPrefs.HIDE_CURRENT_BALANCE, false).toString()
-
+        hashmap[SharedPrefs.HIDE_INCOME] =
+            sharedPrefs.getBoolean(SharedPrefs.HIDE_INCOME, false).toString()
         hashmap[SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE] =
             sharedPrefs.getBoolean(SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE, false).toString()
+        hashmap[SharedPrefs.SHOW_QUICK_LOG] =
+            sharedPrefs.getBoolean(SharedPrefs.SHOW_QUICK_LOG, true).toString()
+        hashmap[SharedPrefs.START_DATE_OF_MONTH] =
+            sharedPrefs.getInt(SharedPrefs.START_DATE_OF_MONTH, 1).toString()
+        hashmap[SharedPrefs.DATA_BACKUP_COMPLETED] =
+            sharedPrefs.getBoolean(SharedPrefs.DATA_BACKUP_COMPLETED, false).toString()
+
+        sharedPrefs.getString(SharedPrefs.THEME_ACCENT_COLOR, null)?.let {
+            hashmap[SharedPrefs.THEME_ACCENT_COLOR] = it
+        }
+        sharedPrefs.getString(SharedPrefs.CATEGORY_SORT_ORDER, null)?.let {
+            hashmap[SharedPrefs.CATEGORY_SORT_ORDER] = it
+        }
+        sharedPrefs.getString(SharedPrefs.QUICK_TRANSACTION_TEMPLATES, null)?.let {
+            hashmap[SharedPrefs.QUICK_TRANSACTION_TEMPLATES] = it
+        }
+
+        // Include DataStore feature toggles (prefix prevents colliding with SharedPrefs keys)
+        try {
+            val prefs = context.dataStore.data.first()
+            prefs.asMap().forEach { (key, value) ->
+                if (key.name.startsWith("feature_") && value is Boolean) {
+                    hashmap["$DATASTORE_BOOL_PREFIX${key.name}"] = value.toString()
+                }
+            }
+        } catch (e: Exception) {
+            Timber.w("Failed to export DataStore feature flags: $e")
+        }
+
+        // Include Savings Goals stored in separate SharedPreferences
+        try {
+            val goalsPrefs = context.getSharedPreferences(SAVINGS_GOALS_PREFS, Context.MODE_PRIVATE)
+            goalsPrefs?.getString(SAVINGS_GOALS_KEY, null)?.let {
+                hashmap[SAVINGS_GOALS_BACKUP_KEY] = it
+            }
+        } catch (e: Exception) {
+            Timber.w("Failed to export savings goals: $e")
+        }
 
         return hashmap
+    }
+
+    private suspend fun restoreSharedPrefsData(prefsMap: Map<String, String>) {
+        if (prefsMap.isEmpty()) return
+
+        prefsMap[SharedPrefs.SHOW_NOTIFICATIONS]?.let {
+            sharedPrefs.putBoolean(SharedPrefs.SHOW_NOTIFICATIONS, it.toBoolean())
+        }
+        prefsMap[SharedPrefs.REMINDER_HOUR]?.toIntOrNull()?.let {
+            sharedPrefs.putInt(SharedPrefs.REMINDER_HOUR, it)
+        }
+        prefsMap[SharedPrefs.REMINDER_MINUTE]?.toIntOrNull()?.let {
+            sharedPrefs.putInt(SharedPrefs.REMINDER_MINUTE, it)
+        }
+        prefsMap[SharedPrefs.APP_LOCK_ENABLED]?.let {
+            sharedPrefs.putBoolean(SharedPrefs.APP_LOCK_ENABLED, it.toBoolean())
+        }
+        prefsMap[SharedPrefs.APP_LOCK_ONLY_ON_SCREEN_OFF]?.let {
+            sharedPrefs.putBoolean(SharedPrefs.APP_LOCK_ONLY_ON_SCREEN_OFF, it.toBoolean())
+        }
+        prefsMap[SharedPrefs.HIDE_CURRENT_BALANCE]?.let {
+            sharedPrefs.putBoolean(SharedPrefs.HIDE_CURRENT_BALANCE, it.toBoolean())
+        }
+        prefsMap[SharedPrefs.HIDE_INCOME]?.let {
+            sharedPrefs.putBoolean(SharedPrefs.HIDE_INCOME, it.toBoolean())
+        }
+        prefsMap[SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE]?.let {
+            sharedPrefs.putBoolean(SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE, it.toBoolean())
+        }
+        prefsMap[SharedPrefs.SHOW_QUICK_LOG]?.let {
+            sharedPrefs.putBoolean(SharedPrefs.SHOW_QUICK_LOG, it.toBoolean())
+        }
+        prefsMap[SharedPrefs.START_DATE_OF_MONTH]?.toIntOrNull()?.let {
+            sharedPrefs.putInt(SharedPrefs.START_DATE_OF_MONTH, it)
+        }
+        prefsMap[SharedPrefs.DATA_BACKUP_COMPLETED]?.let {
+            sharedPrefs.putBoolean(SharedPrefs.DATA_BACKUP_COMPLETED, it.toBoolean())
+        }
+        prefsMap[SharedPrefs.THEME_ACCENT_COLOR]?.let {
+            sharedPrefs.putString(SharedPrefs.THEME_ACCENT_COLOR, it)
+        }
+        prefsMap[SharedPrefs.CATEGORY_SORT_ORDER]?.let {
+            sharedPrefs.putString(SharedPrefs.CATEGORY_SORT_ORDER, it)
+        }
+        prefsMap[SharedPrefs.QUICK_TRANSACTION_TEMPLATES]?.let {
+            sharedPrefs.putString(SharedPrefs.QUICK_TRANSACTION_TEMPLATES, it)
+        }
+
+        val featureEntries = prefsMap.filterKeys { it.startsWith(DATASTORE_BOOL_PREFIX) }
+        if (featureEntries.isNotEmpty()) {
+            try {
+                context.dataStore.edit { mutablePrefs ->
+                    featureEntries.forEach { (prefKey, rawValue) ->
+                        val dsKeyName = prefKey.removePrefix(DATASTORE_BOOL_PREFIX)
+                        mutablePrefs[booleanPreferencesKey(dsKeyName)] = rawValue.toBoolean()
+                    }
+                }
+            } catch (e: Exception) {
+                Timber.w("Failed to restore DataStore feature flags: $e")
+            }
+        }
+
+        prefsMap[SAVINGS_GOALS_BACKUP_KEY]?.let { goalsJson ->
+            try {
+                val goalsPrefs = context.getSharedPreferences(SAVINGS_GOALS_PREFS, Context.MODE_PRIVATE)
+                goalsPrefs?.edit()?.putString(SAVINGS_GOALS_KEY, goalsJson)?.apply()
+            } catch (e: Exception) {
+                Timber.w("Failed to restore savings goals: $e")
+            }
+        }
     }
 
     suspend fun importBackupFile(
@@ -320,28 +444,7 @@ class BackupDataUseCase @Inject constructor(
                 settingsWriter.saveMany(completeData.settings)
             }
 
-            sharedPrefs.putBoolean(
-                SharedPrefs.SHOW_NOTIFICATIONS,
-                (completeData.sharedPrefs[SharedPrefs.SHOW_NOTIFICATIONS] ?: "true").toBoolean()
-            )
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.APP_LOCK_ENABLED,
-                (completeData.sharedPrefs[SharedPrefs.APP_LOCK_ENABLED] ?: "false").toBoolean()
-            )
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.HIDE_CURRENT_BALANCE,
-                (completeData.sharedPrefs[SharedPrefs.HIDE_CURRENT_BALANCE] ?: "false").toBoolean()
-            )
-
-            sharedPrefs.putBoolean(
-                SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE,
-                (
-                        completeData.sharedPrefs[SharedPrefs.TRANSFERS_AS_INCOME_EXPENSE]
-                            ?: "false"
-                        ).toBoolean()
-            )
+            restoreSharedPrefsData(completeData.sharedPrefs)
 
             plannedPayments.await()
             settings.await()

@@ -20,6 +20,7 @@ class SharedPrefs @Inject constructor(
 
         // ----------------------------- App Settings -----------------------------------------------
         const val APP_LOCK_ENABLED = "lock_app"
+        const val APP_LOCK_ONLY_ON_SCREEN_OFF = "lock_app_only_on_screen_off"
         const val START_DATE_OF_MONTH = "start_date_of_month"
         const val SHOW_NOTIFICATIONS = "show_notifications"
         const val REMINDER_HOUR = "reminder_hour"
@@ -38,6 +39,7 @@ class SharedPrefs @Inject constructor(
         // ----------------------------- Others -----------------------------------------------
         const val CATEGORY_SORT_ORDER = "categorySortOrder"
         const val DATA_BACKUP_COMPLETED = "data_backup_completed"
+        const val QUICK_TRANSACTION_TEMPLATES = "quick_transaction_templates_v1"
     }
 
     private val preferences = appContext.getSharedPreferences(PREFS_FILENAME, Context.MODE_PRIVATE)
