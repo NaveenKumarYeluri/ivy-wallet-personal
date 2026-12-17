@@ -3,12 +3,15 @@ package com.ivy.wallet
 import android.app.KeyguardManager
 import android.appwidget.AppWidgetManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.DocumentsContract
 import android.view.WindowManager
 import android.widget.Toast
@@ -110,10 +113,27 @@ class RootActivity : AppCompatActivity(), RootScreen {
 
     private val viewModel: RootViewModel by viewModels()
 
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF &&
+                viewModel.isAppLockEnabled() &&
+                viewModel.isLockOnlyOnScreenOffEnabled()
+            ) {
+                viewModel.lockApp()
+            }
+        }
+    }
+
     @OptIn(ExperimentalFoundationApi::class, ExperimentalAnimationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        ContextCompat.registerReceiver(
+            this,
+            screenOffReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
         setupApp()
         setContent {
             val viewModel: RootViewModel = viewModel()
@@ -336,17 +356,38 @@ class RootActivity : AppCompatActivity(), RootScreen {
         }
     }
 
+    override fun onDestroy() {
+        try {
+            unregisterReceiver(screenOffReceiver)
+        } catch (_: IllegalArgumentException) {
+            // Receiver was not registered
+        }
+        super.onDestroy()
+    }
+
     override fun onResume() {
         super.onResume()
         if (viewModel.isAppLockEnabled()) {
-            viewModel.checkUserInactiveTimeStatus()
+            if (viewModel.isLockOnlyOnScreenOffEnabled()) {
+                viewModel.cancelUserInactiveTimer()
+            } else {
+                viewModel.checkUserInactiveTimeStatus()
+            }
         }
     }
 
     override fun onPause() {
         super.onPause()
         if (viewModel.isAppLockEnabled()) {
-            viewModel.startUserInactiveTimeCounter()
+            if (viewModel.isLockOnlyOnScreenOffEnabled()) {
+                viewModel.cancelUserInactiveTimer()
+                val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                if (powerManager?.isInteractive == false) {
+                    viewModel.lockApp()
+                }
+            } else {
+                viewModel.startUserInactiveTimeCounter()
+            }
         }
     }
 

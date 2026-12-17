@@ -162,6 +162,15 @@ class RootViewModel @Inject constructor(
         return appLockEnabled
     }
 
+    fun isLockOnlyOnScreenOffEnabled(): Boolean {
+        return sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ONLY_ON_SCREEN_OFF, false)
+    }
+
+    fun cancelUserInactiveTimer() {
+        userInactiveJob?.cancel()
+        resetUserInactiveTimer()
+    }
+
     fun isAppLocked(): Boolean {
         // by default we assume that the app is locked
         return appLocked.value ?: true

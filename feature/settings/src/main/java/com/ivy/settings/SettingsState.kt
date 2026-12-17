@@ -9,6 +9,7 @@ data class SettingsState(
     val currentTheme: Theme,
     val currentAccent: ThemeAccent,
     val lockApp: Boolean,
+    val lockOnlyOnScreenOff: Boolean = false,
     val showNotifications: Boolean,
     val reminderHour: Int = 20,
     val reminderMinute: Int = 0,

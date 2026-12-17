@@ -100,6 +100,7 @@ fun BoxWithConstraintsScope.SettingsScreen() {
             viewModel.onEvent(SettingsEvent.SetAccent(it))
         },
         lockApp = uiState.lockApp,
+        lockOnlyOnScreenOff = uiState.lockOnlyOnScreenOff,
         showNotifications = uiState.showNotifications,
         reminderHour = uiState.reminderHour,
         reminderMinute = uiState.reminderMinute,
@@ -138,6 +139,9 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         },
         onSetLockApp = {
             viewModel.onEvent(SettingsEvent.SetLockApp(it))
+        },
+        onSetLockOnlyOnScreenOff = {
+            viewModel.onEvent(SettingsEvent.SetLockOnlyOnScreenOff(it))
         },
         onSetShowNotifications = {
             viewModel.onEvent(SettingsEvent.SetShowNotifications(it))
@@ -186,6 +190,7 @@ private fun BoxWithConstraintsScope.UI(
     onSetTheme: (Theme) -> Unit = {},
     onSetAccent: (ThemeAccent) -> Unit = {},
     lockApp: Boolean,
+    lockOnlyOnScreenOff: Boolean = false,
     nameLocalAccount: String?,
     languageOptionVisible: Boolean,
     onSetCurrency: (String) -> Unit,
@@ -204,6 +209,7 @@ private fun BoxWithConstraintsScope.UI(
     onRestoreEncryptedVault: (Uri, String, Boolean) -> Unit = { _, _, _ -> },
     onExportToCSV: (ExportDateRange) -> Unit = {},
     onSetLockApp: (Boolean) -> Unit = {},
+    onSetLockOnlyOnScreenOff: (Boolean) -> Unit = {},
     onSetShowNotifications: (Boolean) -> Unit = {},
     onPickReminderTime: () -> Unit = {},
     onSendTestReminder: () -> Unit = {},
@@ -411,6 +417,18 @@ private fun BoxWithConstraintsScope.UI(
                 text = stringResource(R.string.lock_app),
                 icon = R.drawable.ic_custom_fingerprint_m
             )
+
+            if (lockApp) {
+                Spacer(Modifier.height(8.dp))
+
+                AppSwitch(
+                    lockApp = lockOnlyOnScreenOff,
+                    onSetLockApp = onSetLockOnlyOnScreenOff,
+                    text = "Lock only when screen turns off",
+                    description = "Stay unlocked when switching apps until screen turns off",
+                    icon = R.drawable.ic_custom_fingerprint_m
+                )
+            }
 
             Spacer(Modifier.height(12.dp))
 

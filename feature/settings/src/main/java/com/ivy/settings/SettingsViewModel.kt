@@ -69,6 +69,7 @@ class SettingsViewModel @Inject constructor(
     private val currentTheme = mutableStateOf<Theme>(Theme.AUTO)
     private val currentAccent = mutableStateOf<ThemeAccent>(ThemeAccent.GREEN)
     private val lockApp = mutableStateOf(false)
+    private val lockOnlyOnScreenOff = mutableStateOf(false)
     private val showNotifications = mutableStateOf(true)
     private val reminderHour = mutableIntStateOf(20)
     private val reminderMinute = mutableIntStateOf(0)
@@ -91,6 +92,7 @@ class SettingsViewModel @Inject constructor(
             currentTheme = getCurrentTheme(),
             currentAccent = getCurrentAccent(),
             lockApp = getLockApp(),
+            lockOnlyOnScreenOff = lockOnlyOnScreenOff.value,
             showNotifications = getShowNotifications(),
             reminderHour = reminderHour.intValue,
             reminderMinute = reminderMinute.intValue,
@@ -145,6 +147,8 @@ class SettingsViewModel @Inject constructor(
 
     private fun initializeLockApp() {
         lockApp.value = sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ENABLED, false)
+        lockOnlyOnScreenOff.value =
+            sharedPrefs.getBoolean(SharedPrefs.APP_LOCK_ONLY_ON_SCREEN_OFF, false)
     }
 
     private fun initializeShowNotifications() {
@@ -258,6 +262,7 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetTheme -> setTheme(event.theme)
             is SettingsEvent.SetAccent -> setAccent(event.accent)
             is SettingsEvent.SetLockApp -> setLockApp(event.lockApp)
+            is SettingsEvent.SetLockOnlyOnScreenOff -> setLockOnlyOnScreenOff(event.lockOnlyOnScreenOff)
             is SettingsEvent.SetShowNotifications -> setShowNotifications(event.showNotifications)
             is SettingsEvent.SetReminderTime -> setReminderTime(event.hour, event.minute)
             SettingsEvent.PickReminderTime -> pickReminderTime()
@@ -484,6 +489,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             sharedPrefs.putBoolean(SharedPrefs.APP_LOCK_ENABLED, lock)
             refreshWidget(WalletBalanceWidgetReceiver::class.java)
+        }
+    }
+
+    private fun setLockOnlyOnScreenOff(screenOffOnly: Boolean) {
+        lockOnlyOnScreenOff.value = screenOffOnly
+
+        viewModelScope.launch {
+            sharedPrefs.putBoolean(SharedPrefs.APP_LOCK_ONLY_ON_SCREEN_OFF, screenOffOnly)
         }
     }
 
