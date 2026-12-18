@@ -371,6 +371,7 @@ fun BoxWithConstraintsScope.HomeUi(
             editingTemplate = null
             createTemplateModalVisible = true
         },
+        categories = uiState.baseData.categories,
         onResetDefaults = {
             templateManager.resetToDefaults()
             templates = templateManager.getTemplates()
@@ -482,6 +483,7 @@ fun HomeLazyColumn(
                 QuickTemplatesRow(
                     templates = templates,
                     currency = baseData.baseCurrency,
+                    categories = baseData.categories,
                     onTemplateClick = onTemplateClick,
                     onAddTemplateClick = onAddTemplateClick,
                     onManageTemplatesClick = onManageTemplatesClick

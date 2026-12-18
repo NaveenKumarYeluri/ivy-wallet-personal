@@ -53,7 +53,8 @@ fun QuickTemplatesRow(
     onTemplateClick: (QuickTemplate) -> Unit,
     onAddTemplateClick: () -> Unit,
     onManageTemplatesClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    categories: List<Category> = emptyList()
 ) {
     Column(
         modifier = modifier
@@ -145,6 +146,7 @@ fun QuickTemplatesRow(
                 QuickTemplateChip(
                     template = template,
                     currency = currency,
+                    resolvedIconName = resolveQuickTemplateIcon(template, categories),
                     onClick = { onTemplateClick(template) }
                 )
             }
@@ -185,6 +187,7 @@ fun QuickTemplatesRow(
 private fun QuickTemplateChip(
     template: QuickTemplate,
     currency: String,
+    resolvedIconName: String? = template.iconName,
     onClick: () -> Unit
 ) {
     Row(
@@ -196,7 +199,7 @@ private fun QuickTemplateChip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         QuickTemplateIcon(
-            iconName = template.iconName,
+            iconName = resolvedIconName,
             emoji = template.emoji
         )
         Spacer(Modifier.width(6.dp))
@@ -218,6 +221,38 @@ private fun QuickTemplateChip(
             )
         }
     }
+}
+
+private fun suggestCategoryIconByName(
+    templateName: String,
+    categories: List<Category>
+): String? {
+    val query = templateName.trim().lowercase(Locale.getDefault())
+    if (query.isBlank()) return null
+
+    val withIcons = categories.filter { !it.icon?.id.isNullOrBlank() }
+    val exact = withIcons.firstOrNull {
+        it.name.value.trim().lowercase(Locale.getDefault()) == query
+    }
+    if (exact != null) return exact.icon?.id
+
+    val partial = withIcons.firstOrNull { cat ->
+        val catName = cat.name.value.trim().lowercase(Locale.getDefault())
+        catName.contains(query) || query.contains(catName)
+    }
+    return partial?.icon?.id
+}
+
+private fun resolveQuickTemplateIcon(
+    template: QuickTemplate,
+    categories: List<Category>
+): String? {
+    if (!template.iconName.isNullOrBlank()) return template.iconName
+    if (template.categoryId != null) {
+        categories.firstOrNull { it.id.value == template.categoryId }
+            ?.icon?.id?.takeIf(String::isNotBlank)?.let { return it }
+    }
+    return suggestCategoryIconByName(template.name, categories)
 }
 
 @Composable
@@ -289,8 +324,14 @@ fun BoxWithConstraintsScope.CreateOrEditTemplateModal(
     var selectedEmoji by remember(visible, editingTemplate) {
         mutableStateOf(editingTemplate?.emoji ?: "☕")
     }
-    var selectedIconName by remember(visible, editingTemplate) {
-        mutableStateOf<String?>(editingTemplate?.iconName)
+    var manuallySelectedIcon by remember(visible, editingTemplate) {
+        mutableStateOf(editingTemplate?.iconName != null)
+    }
+    var selectedIconName by remember(visible, editingTemplate, categories) {
+        mutableStateOf(
+            editingTemplate?.let { resolveQuickTemplateIcon(it, categories) }
+                ?: categories.firstNotNullOfOrNull { it.icon?.id?.takeIf(String::isNotBlank) }
+        )
     }
     val usedCategoryIcons = remember(categories, editingTemplate) {
         (categories.mapNotNull { it.icon?.id?.takeIf(String::isNotBlank) } +
@@ -367,7 +408,14 @@ fun BoxWithConstraintsScope.CreateOrEditTemplateModal(
             hint = "e.g., Morning Coffee",
             autoFocusKeyboard = false,
             textFieldValue = name,
-            setTextFieldValue = { name = it }
+            setTextFieldValue = {
+                name = it
+                if (!manuallySelectedIcon) {
+                    suggestCategoryIconByName(it.text, categories)?.let { suggested ->
+                        selectedIconName = suggested
+                    }
+                }
+            }
         )
 
         Spacer(Modifier.height(16.dp))
@@ -605,7 +653,10 @@ fun BoxWithConstraintsScope.CreateOrEditTemplateModal(
                             .size(40.dp)
                             .clip(UI.shapes.rFull)
                             .background(if (isSelected) UI.colors.primary else UI.colors.medium)
-                            .clickable { selectedIconName = iconId },
+                            .clickable {
+                                selectedIconName = iconId
+                                manuallySelectedIcon = true
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         ItemIconS(
@@ -684,6 +735,7 @@ fun BoxWithConstraintsScope.ManageTemplatesModal(
     onEditTemplate: (QuickTemplate) -> Unit = {},
     onDeleteTemplate: (String) -> Unit,
     onAddNewTemplate: () -> Unit = {},
+    categories: List<Category> = emptyList(),
     onResetDefaults: () -> Unit
 ) {
     val modalId = remember { UUID.randomUUID() }
@@ -765,7 +817,7 @@ fun BoxWithConstraintsScope.ManageTemplatesModal(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     QuickTemplateIcon(
-                        iconName = template.iconName,
+                        iconName = resolveQuickTemplateIcon(template, categories),
                         emoji = template.emoji,
                         size = 24.dp,
                         emojiFontSize = 20.sp
