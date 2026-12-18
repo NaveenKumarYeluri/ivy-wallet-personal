@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.viewModelScope
+import arrow.core.toOption
 import com.ivy.base.legacy.LegacyTransaction
 import com.ivy.base.legacy.TransactionHistoryItem
 import com.ivy.base.legacy.stringRes
@@ -376,49 +377,101 @@ class ReportViewModel @Inject constructor(
                 loading = true
             }
             val allTransactions = transactionRepository.findAll()
+            val settledTransactions = allTransactions.filter { it.settled }
             val allAccounts = accountsAct(Unit)
             accounts = allAccounts.toImmutableList()
+            val accountsById = allAccounts.associateBy { it.id }
             val allCats = (listOf(unSpecifiedCategory) + categoryRepository.findAll()).toImmutableList()
             categories = allCats
             val categoryMap = allCats.associateBy { it.id.value }
 
             val now = LocalDate.now()
-            val (periodLabelStr, canForward, periodTrns) = when (periodType) {
+            val (periodLabelStr, canForward, periodRange) = when (periodType) {
                 ReportPeriodType.MONTHLY -> {
                     val label = "${selectedYearMonth.month.getDisplayName(TextStyle.FULL, Locale.US)} ${selectedYearMonth.year}"
                     val canFwd = selectedYearMonth.isBefore(YearMonth.now())
                     val startInstant = selectedYearMonth.atDay(1).atStartOfDay(ZoneId.systemDefault()).toInstant()
                     val endInstant = selectedYearMonth.atEndOfMonth().atTime(23, 59, 59, 999_999_999).atZone(ZoneId.systemDefault()).toInstant()
-                    val trns = allTransactions.filter { it.time in startInstant..endInstant }
-                    Triple(label, canFwd, trns)
+                    Triple(label, canFwd, startInstant to endInstant)
                 }
                 ReportPeriodType.YEARLY -> {
                     val label = "$selectedYear"
                     val canFwd = selectedYear < Year.now().value
                     val startInstant = LocalDate.of(selectedYear, 1, 1).atStartOfDay(ZoneId.systemDefault()).toInstant()
                     val endInstant = LocalDate.of(selectedYear, 12, 31).atTime(23, 59, 59, 999_999_999).atZone(ZoneId.systemDefault()).toInstant()
-                    val trns = allTransactions.filter { it.time in startInstant..endInstant }
-                    Triple(label, canFwd, trns)
+                    Triple(label, canFwd, startInstant to endInstant)
                 }
                 ReportPeriodType.ALL_TIME -> {
-                    val label = "All Recorded Time"
-                    Triple(label, false, allTransactions)
+                    Triple("All Recorded Time", false, null)
                 }
+            }
+
+            val periodTrns = if (periodRange == null) {
+                settledTransactions
+            } else {
+                settledTransactions.filter { it.time in periodRange.first..periodRange.second }
+            }
+
+            val openingBalance = if (periodRange == null) {
+                0.0
+            } else {
+                val priorTrns = settledTransactions.filter { it.time.isBefore(periodRange.first) }
+                val priorPair = calcTrnsIncomeExpenseAct(
+                    CalcTrnsIncomeExpenseAct.Input(
+                        transactions = priorTrns,
+                        accounts = allAccounts,
+                        baseCurrency = baseCurrency
+                    )
+                )
+                calculateBalance(priorPair).toDouble()
             }
 
             periodLabel = periodLabelStr
             canGoForward = canForward
 
-            val periodIncomes = periodTrns.filterIsInstance<Income>()
-            val periodExpenses = periodTrns.filterIsInstance<Expense>()
+            val periodPair = calcTrnsIncomeExpenseAct(
+                CalcTrnsIncomeExpenseAct.Input(
+                    transactions = periodTrns,
+                    accounts = allAccounts,
+                    baseCurrency = baseCurrency
+                )
+            )
+            historyIncomeExpense = periodPair
 
-            val inc = periodIncomes.sumOf { it.value.amount.value }
-            val exp = periodExpenses.sumOf { it.value.amount.value }
+            val inc = periodPair.income.toDouble() +
+                if (treatTransfersAsIncExp) periodPair.transferIncome.toDouble() else 0.0
+            val exp = periodPair.expense.toDouble() +
+                if (treatTransfersAsIncExp) periodPair.transferExpense.toDouble() else 0.0
+            val periodNet = calculateBalance(periodPair).toDouble()
 
             income = inc
             expenses = exp
-            balance = inc - exp
+            balance = openingBalance + periodNet
             savingsRate = if (inc > 0) (((inc - exp) / inc) * 100).toFloat().coerceIn(-100f, 100f) else 0f
+
+            val periodIncomes = periodTrns.filterIsInstance<Income>()
+            val periodExpenses = periodTrns.filterIsInstance<Expense>()
+
+            suspend fun Transaction.baseAmount(): Double {
+                val (rawAmount, accId) = when (this) {
+                    is Income -> value.amount.value to account.value
+                    is Expense -> value.amount.value to account.value
+                    is Transfer -> fromValue.amount.value to fromAccount.value
+                }
+                val fromCurrency = accountsById[accId]?.currency ?: baseCurrency
+                if (fromCurrency == baseCurrency) return rawAmount
+                return exchangeAct(
+                    ExchangeAct.Input(
+                        data = ExchangeData(
+                            baseCurrency = baseCurrency,
+                            fromCurrency = fromCurrency.toOption()
+                        ),
+                        amount = rawAmount.toBigDecimal()
+                    )
+                ).getOrNull()?.toDouble() ?: rawAmount
+            }
+
+            val trnAmounts = periodTrns.associate { it.id.value to it.baseAmount() }
 
             // Category breakdown for expenses
             val totalExp = if (exp > 0) exp else 1.0
@@ -426,7 +479,7 @@ class ReportViewModel @Inject constructor(
                 .groupBy { it.category?.value }
                 .map { (catId, trns) ->
                     val cat = catId?.let { categoryMap[it] } ?: unSpecifiedCategory
-                    val sum = trns.sumOf { it.value.amount.value }
+                    val sum = trns.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value }
                     val pct = ((sum / totalExp) * 100).toFloat().coerceIn(0f, 100f)
                     CategorySpendingItem(
                         categoryName = cat.name.value,
@@ -446,7 +499,7 @@ class ReportViewModel @Inject constructor(
                 .groupBy { it.category?.value }
                 .map { (catId, trns) ->
                     val cat = catId?.let { categoryMap[it] } ?: unSpecifiedCategory
-                    val sum = trns.sumOf { it.value.amount.value }
+                    val sum = trns.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value }
                     val pct = ((sum / totalInc) * 100).toFloat().coerceIn(0f, 100f)
                     CategorySpendingItem(
                         categoryName = cat.name.value,
@@ -476,11 +529,11 @@ class ReportViewModel @Inject constructor(
                         val subIncomes = periodIncomes.filter {
                             val day = it.time.atZone(ZoneId.systemDefault()).dayOfMonth
                             day in range
-                        }.sumOf { it.value.amount.value }
+                        }.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value }
                         val subExpenses = periodExpenses.filter {
                             val day = it.time.atZone(ZoneId.systemDefault()).dayOfMonth
                             day in range
-                        }.sumOf { it.value.amount.value }
+                        }.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value }
                         graphItems.add(IntervalGraphItem(label = lbl, income = subIncomes, expense = subExpenses))
                     }
                 }
@@ -489,10 +542,10 @@ class ReportViewModel @Inject constructor(
                     for (m in 1..12) {
                         val subIncomes = periodIncomes.filter {
                             it.time.atZone(ZoneId.systemDefault()).monthValue == m
-                        }.sumOf { it.value.amount.value }
+                        }.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value }
                         val subExpenses = periodExpenses.filter {
                             it.time.atZone(ZoneId.systemDefault()).monthValue == m
-                        }.sumOf { it.value.amount.value }
+                        }.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value }
                         graphItems.add(IntervalGraphItem(label = monthNames[m - 1], income = subIncomes, expense = subExpenses))
                     }
                 }
@@ -502,10 +555,10 @@ class ReportViewModel @Inject constructor(
                     displayYears.forEach { yr ->
                         val subIncomes = periodIncomes.filter {
                             it.time.atZone(ZoneId.systemDefault()).year == yr
-                        }.sumOf { it.value.amount.value }
+                        }.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value }
                         val subExpenses = periodExpenses.filter {
                             it.time.atZone(ZoneId.systemDefault()).year == yr
-                        }.sumOf { it.value.amount.value }
+                        }.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value }
                         graphItems.add(IntervalGraphItem(label = yr.toString(), income = subIncomes, expense = subExpenses))
                     }
                 }
@@ -523,14 +576,14 @@ class ReportViewModel @Inject constructor(
                 }
 
                 val maxDailyExp = (1..daysInMonth).maxOfOrNull { d ->
-                    dayExpensesMap[d]?.sumOf { it.value.amount.value } ?: 0.0
+                    dayExpensesMap[d]?.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value } ?: 0.0
                 }?.coerceAtLeast(1.0) ?: 1.0
 
                 val dFormatter = DateTimeFormatter.ofPattern("EEE, dd MMM", Locale.US)
                 dailyHeatmapDays = (1..daysInMonth).map { d ->
                     val dayDate = selectedYearMonth.atDay(d)
-                    val dExp = dayExpensesMap[d]?.sumOf { it.value.amount.value } ?: 0.0
-                    val dInc = dayIncomesMap[d]?.sumOf { it.value.amount.value } ?: 0.0
+                    val dExp = dayExpensesMap[d]?.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value } ?: 0.0
+                    val dInc = dayIncomesMap[d]?.sumOf { trnAmounts[it.id.value] ?: it.value.amount.value } ?: 0.0
                     val count = (dayExpensesMap[d]?.size ?: 0) + (dayIncomesMap[d]?.size ?: 0)
                     val intensity = if (dExp > 0) (dExp / maxDailyExp).toFloat().coerceIn(0.15f, 1f) else 0f
                     DailySpendingHeatmapDay(
@@ -648,11 +701,11 @@ class ReportViewModel @Inject constructor(
                 else -> "Active Pace"
             }
 
-            // Balance Trend
+            // Balance Trend (starts from rolling openingBalance for Monthly/Yearly)
             val sortedTrns = periodTrns.sortedBy { it.time }
             val trendPts = mutableListOf<BalanceTrendPoint>()
-            var runningBalance = 0.0
-            trendPts.add(BalanceTrendPoint(label = "Start", balance = 0.0))
+            var runningBalance = openingBalance
+            trendPts.add(BalanceTrendPoint(label = "Start", balance = openingBalance))
 
             if (sortedTrns.isNotEmpty()) {
                 val groupedByDay = sortedTrns.groupBy {
@@ -660,21 +713,25 @@ class ReportViewModel @Inject constructor(
                     "${ldt.monthValue}/${ldt.dayOfMonth}"
                 }
                 groupedByDay.forEach { (dayLabel, trns) ->
-                    val dayInc = trns.filterIsInstance<Income>().sumOf { it.value.amount.value }
-                    val dayExp = trns.filterIsInstance<Expense>().sumOf { it.value.amount.value }
+                    val dayInc = trns.filterIsInstance<Income>().sumOf {
+                        trnAmounts[it.id.value] ?: it.value.amount.value
+                    }
+                    val dayExp = trns.filterIsInstance<Expense>().sumOf {
+                        trnAmounts[it.id.value] ?: it.value.amount.value
+                    }
                     runningBalance += (dayInc - dayExp)
                     trendPts.add(BalanceTrendPoint(label = dayLabel, balance = runningBalance))
                 }
             } else {
-                trendPts.add(BalanceTrendPoint(label = "End", balance = 0.0))
+                trendPts.add(BalanceTrendPoint(label = "End", balance = openingBalance))
             }
 
             balanceTrendPoints = trendPts.toImmutableList()
-            startingBalance = 0.0
+            startingBalance = openingBalance
             endingBalance = runningBalance
-            netChange = runningBalance
-            peakBalance = trendPts.maxOfOrNull { it.balance } ?: 0.0
-            lowestBalance = trendPts.minOfOrNull { it.balance } ?: 0.0
+            netChange = runningBalance - openingBalance
+            peakBalance = trendPts.maxOfOrNull { it.balance } ?: openingBalance
+            lowestBalance = trendPts.minOfOrNull { it.balance } ?: openingBalance
 
             transactions = periodTrns.map { it.toLegacy(transactionMapper) }.toImmutableList()
             savingsGoals = savingsGoalRepository.getAll()
