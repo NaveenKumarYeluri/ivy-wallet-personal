@@ -264,6 +264,18 @@ class BackupDataUseCase @Inject constructor(
         sharedPrefs.getString(SharedPrefs.QUICK_TRANSACTION_TEMPLATES, null)?.let {
             hashmap[SharedPrefs.QUICK_TRANSACTION_TEMPLATES] = it
         }
+        hashmap[SharedPrefs.AUTO_BACKUP_ENABLED] =
+            sharedPrefs.getBoolean(SharedPrefs.AUTO_BACKUP_ENABLED, false).toString()
+        sharedPrefs.getString(SharedPrefs.AUTO_BACKUP_FREQUENCY, null)?.let {
+            hashmap[SharedPrefs.AUTO_BACKUP_FREQUENCY] = it
+        }
+        hashmap[SharedPrefs.AUTO_BACKUP_CUSTOM_DAYS] =
+            sharedPrefs.getInt(SharedPrefs.AUTO_BACKUP_CUSTOM_DAYS, 3).toString()
+        hashmap[SharedPrefs.AUTO_BACKUP_KEEP_COUNT] =
+            sharedPrefs.getInt(SharedPrefs.AUTO_BACKUP_KEEP_COUNT, 5).toString()
+        sharedPrefs.getString(SharedPrefs.AUTO_BACKUP_DIRECTORY_URI, null)?.let {
+            hashmap[SharedPrefs.AUTO_BACKUP_DIRECTORY_URI] = it
+        }
 
         // Include DataStore feature toggles (prefix prevents colliding with SharedPrefs keys)
         try {
@@ -334,6 +346,21 @@ class BackupDataUseCase @Inject constructor(
         }
         prefsMap[SharedPrefs.QUICK_TRANSACTION_TEMPLATES]?.let {
             sharedPrefs.putString(SharedPrefs.QUICK_TRANSACTION_TEMPLATES, it)
+        }
+        prefsMap[SharedPrefs.AUTO_BACKUP_ENABLED]?.let {
+            sharedPrefs.putBoolean(SharedPrefs.AUTO_BACKUP_ENABLED, it.toBoolean())
+        }
+        prefsMap[SharedPrefs.AUTO_BACKUP_FREQUENCY]?.let {
+            sharedPrefs.putString(SharedPrefs.AUTO_BACKUP_FREQUENCY, it)
+        }
+        prefsMap[SharedPrefs.AUTO_BACKUP_CUSTOM_DAYS]?.toIntOrNull()?.let {
+            sharedPrefs.putInt(SharedPrefs.AUTO_BACKUP_CUSTOM_DAYS, it)
+        }
+        prefsMap[SharedPrefs.AUTO_BACKUP_KEEP_COUNT]?.toIntOrNull()?.let {
+            sharedPrefs.putInt(SharedPrefs.AUTO_BACKUP_KEEP_COUNT, it)
+        }
+        prefsMap[SharedPrefs.AUTO_BACKUP_DIRECTORY_URI]?.let {
+            sharedPrefs.putString(SharedPrefs.AUTO_BACKUP_DIRECTORY_URI, it)
         }
 
         val featureEntries = prefsMap.filterKeys { it.startsWith(DATASTORE_BOOL_PREFIX) }

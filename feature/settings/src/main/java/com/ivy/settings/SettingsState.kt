@@ -19,5 +19,10 @@ data class SettingsState(
     val showQuickLog: Boolean = true,
     val startDateOfMonth: String,
     val progressState: Boolean,
-    val languageOptionVisible: Boolean
+    val languageOptionVisible: Boolean,
+    val autoBackupEnabled: Boolean = false,
+    val autoBackupFrequency: String = "DAILY",
+    val autoBackupCustomDays: Int = 3,
+    val autoBackupKeepCount: Int = 5,
+    val autoBackupDirectoryUri: String? = null
 )

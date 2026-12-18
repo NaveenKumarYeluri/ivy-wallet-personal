@@ -111,6 +111,9 @@ class RootActivity : AppCompatActivity(), RootScreen {
     private lateinit var openFileLauncher: ActivityResultLauncher<Unit>
     private lateinit var onFileOpened: (fileUri: Uri) -> Unit
 
+    private lateinit var openDirectoryLauncher: ActivityResultLauncher<Uri?>
+    private lateinit var onDirectorySelected: (directoryUri: Uri) -> Unit
+
     private val viewModel: RootViewModel by viewModels()
 
     private val screenOffReceiver = object : BroadcastReceiver() {
@@ -293,6 +296,8 @@ class RootActivity : AppCompatActivity(), RootScreen {
         createFileLauncher()
 
         openFileLauncher()
+
+        openDirectoryLauncher()
     }
 
     private fun createFileLauncher() {
@@ -341,6 +346,30 @@ class RootActivity : AppCompatActivity(), RootScreen {
             onFileOpened = onFileOpenedCallback
 
             openFileLauncher.launch(Unit)
+        }
+    }
+
+    private fun openDirectoryLauncher() {
+        openDirectoryLauncher = registerForActivityResult(
+            ActivityResultContracts.OpenDocumentTree()
+        ) { uri ->
+            if (uri != null) {
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                } catch (_: SecurityException) {
+                    // Best-effort persistable grant
+                }
+                onDirectorySelected(uri)
+            }
+        }
+
+        ivyContext.openDirectory = { onDirectorySelectedCallback ->
+            onDirectorySelected = onDirectorySelectedCallback
+            openDirectoryLauncher.launch(null)
         }
     }
 

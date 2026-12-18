@@ -151,6 +151,9 @@ class IvyWalletCtx @Inject constructor() : IvyContext() {
     @Deprecated("Legacy code. Don't use it, please.")
     lateinit var openFile: (onOpened: (Uri) -> Unit) -> Unit
 
+    @Deprecated("Legacy code. Don't use it, please.")
+    lateinit var openDirectory: (onSelected: (Uri) -> Unit) -> Unit
+
     // Testing --------------------------------------------------------------------------------------
     @Deprecated("Legacy code. Don't use it, please.")
     fun reset() {

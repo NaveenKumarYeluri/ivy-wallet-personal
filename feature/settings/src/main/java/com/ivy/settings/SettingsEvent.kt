@@ -42,6 +42,14 @@ sealed interface SettingsEvent {
     data class SetShowQuickLog(val showQuickLog: Boolean) : SettingsEvent
 
     data class SetStartDateOfMonth(val startDate: Int) : SettingsEvent
+    data class SaveAutoBackupConfig(
+        val enabled: Boolean,
+        val frequency: String,
+        val customDays: Int,
+        val keepCount: Int,
+        val directoryUri: String?
+    ) : SettingsEvent
+    data object RunAutoBackupNow : SettingsEvent
     data object DeleteCloudUserData : SettingsEvent
     data object DeleteAllUserData : SettingsEvent
     data object SwitchLanguage : SettingsEvent

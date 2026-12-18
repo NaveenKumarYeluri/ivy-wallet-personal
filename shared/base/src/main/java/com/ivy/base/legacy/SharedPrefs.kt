@@ -40,6 +40,12 @@ class SharedPrefs @Inject constructor(
         const val CATEGORY_SORT_ORDER = "categorySortOrder"
         const val DATA_BACKUP_COMPLETED = "data_backup_completed"
         const val QUICK_TRANSACTION_TEMPLATES = "quick_transaction_templates_v1"
+        const val AUTO_BACKUP_ENABLED = "auto_backup_enabled"
+        const val AUTO_BACKUP_FREQUENCY = "auto_backup_frequency"
+        const val AUTO_BACKUP_CUSTOM_DAYS = "auto_backup_custom_days"
+        const val AUTO_BACKUP_KEEP_COUNT = "auto_backup_keep_count"
+        const val AUTO_BACKUP_DIRECTORY_URI = "auto_backup_directory_uri"
+        const val AUTO_BACKUP_LAST_TIME = "auto_backup_last_time"
     }
 
     private val preferences = appContext.getSharedPreferences(PREFS_FILENAME, Context.MODE_PRIVATE)

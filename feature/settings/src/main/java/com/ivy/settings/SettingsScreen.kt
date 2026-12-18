@@ -112,6 +112,25 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         nameLocalAccount = uiState.name,
         startDateOfMonth = uiState.startDateOfMonth.toInt(),
         languageOptionVisible = uiState.languageOptionVisible,
+        autoBackupEnabled = uiState.autoBackupEnabled,
+        autoBackupFrequency = uiState.autoBackupFrequency,
+        autoBackupCustomDays = uiState.autoBackupCustomDays,
+        autoBackupKeepCount = uiState.autoBackupKeepCount,
+        autoBackupDirectoryUri = uiState.autoBackupDirectoryUri,
+        onSaveAutoBackup = { enabled, frequency, customDays, keepCount, dirUri ->
+            viewModel.onEvent(
+                SettingsEvent.SaveAutoBackupConfig(
+                    enabled = enabled,
+                    frequency = frequency,
+                    customDays = customDays,
+                    keepCount = keepCount,
+                    directoryUri = dirUri
+                )
+            )
+        },
+        onRunAutoBackupNow = {
+            viewModel.onEvent(SettingsEvent.RunAutoBackupNow)
+        },
         onSetCurrency = {
             viewModel.onEvent(SettingsEvent.SetCurrency(it))
         },
@@ -218,6 +237,13 @@ private fun BoxWithConstraintsScope.UI(
     onSetHideCurrentBalance: (Boolean) -> Unit = {},
     onSetHideIncome: (Boolean) -> Unit = {},
     onSetStartDateOfMonth: (Int) -> Unit = {},
+    autoBackupEnabled: Boolean = false,
+    autoBackupFrequency: String = "DAILY",
+    autoBackupCustomDays: Int = 3,
+    autoBackupKeepCount: Int = 5,
+    autoBackupDirectoryUri: String? = null,
+    onSaveAutoBackup: (Boolean, String, Int, Int, String?) -> Unit = { _, _, _, _, _ -> },
+    onRunAutoBackupNow: () -> Unit = {},
     onDeleteAllUserData: () -> Unit = {},
     onDeleteCloudUserData: () -> Unit = {},
     onSwitchLanguage: () -> Unit = {}
@@ -235,6 +261,7 @@ private fun BoxWithConstraintsScope.UI(
     var pendingRestoreVaultUri by remember { mutableStateOf<Uri?>(null) }
     var pendingExportAction by remember { mutableStateOf<String?>(null) }
     var pendingVaultExportRange by remember { mutableStateOf(ExportDateRange()) }
+    var autoBackupModalVisible by remember { mutableStateOf(false) }
     val ivyCtx = com.ivy.legacy.ivyWalletCtx()
     val nav = navigation()
 
@@ -312,6 +339,29 @@ private fun BoxWithConstraintsScope.UI(
                 iconPadding = 8.dp
             ) {
                 pendingExportAction = "zip"
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            val autoBackupDesc = if (autoBackupEnabled) {
+                val freqLabel = when (autoBackupFrequency) {
+                    "WEEKLY" -> "Weekly"
+                    "MONTHLY" -> "Monthly"
+                    "CUSTOM" -> "Every $autoBackupCustomDays days"
+                    else -> "Daily"
+                }
+                "$freqLabel • Keep $autoBackupKeepCount"
+            } else {
+                "Off • Schedule daily, weekly, monthly or custom"
+            }
+
+            SettingsDefaultButton(
+                icon = R.drawable.ic_vue_security_shield,
+                text = "Auto Backup",
+                description = autoBackupDesc,
+                iconPadding = 8.dp
+            ) {
+                autoBackupModalVisible = true
             }
 
             Spacer(Modifier.height(12.dp))
@@ -644,6 +694,18 @@ private fun BoxWithConstraintsScope.UI(
     ) {
         onSetName(it)
     }
+
+    AutoBackupModal(
+        visible = autoBackupModalVisible,
+        initialEnabled = autoBackupEnabled,
+        initialFrequency = autoBackupFrequency,
+        initialCustomDays = autoBackupCustomDays,
+        initialKeepCount = autoBackupKeepCount,
+        initialDirectoryUri = autoBackupDirectoryUri,
+        dismiss = { autoBackupModalVisible = false },
+        onSave = onSaveAutoBackup,
+        onBackupNow = onRunAutoBackupNow
+    )
 
     ExportRangeModal(
         visible = pendingExportAction != null,

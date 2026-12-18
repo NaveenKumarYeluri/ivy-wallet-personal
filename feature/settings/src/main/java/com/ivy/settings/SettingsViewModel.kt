@@ -21,6 +21,7 @@ import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
 import com.ivy.data.model.primitive.AssetCode
 import com.ivy.domain.RootScreen
+import com.ivy.domain.backup.AutoBackupScheduler
 import com.ivy.domain.usecase.csv.ExportCsvUseCase
 import com.ivy.domain.usecase.exchange.SyncExchangeRatesUseCase
 import com.ivy.frp.monad.Res
@@ -61,6 +62,7 @@ class SettingsViewModel @Inject constructor(
     private val settingsWriter: WriteSettingsDao,
     private val exportCsvUseCase: ExportCsvUseCase,
     private val transactionReminderLogic: TransactionReminderLogic,
+    private val autoBackupScheduler: AutoBackupScheduler,
     @ApplicationContext private val context: Context
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
 
@@ -79,6 +81,11 @@ class SettingsViewModel @Inject constructor(
     private val showQuickLog = mutableStateOf(true)
     private val startDateOfMonth = mutableIntStateOf(1)
     private val progressState = mutableStateOf(false)
+    private val autoBackupEnabled = mutableStateOf(false)
+    private val autoBackupFrequency = mutableStateOf("DAILY")
+    private val autoBackupCustomDays = mutableIntStateOf(3)
+    private val autoBackupKeepCount = mutableIntStateOf(5)
+    private val autoBackupDirectoryUri = mutableStateOf<String?>(null)
 
     @Composable
     override fun uiState(): SettingsState {
@@ -102,7 +109,12 @@ class SettingsViewModel @Inject constructor(
             startDateOfMonth = getStartDateOfMonth(),
             progressState = getProgressState(),
             hideIncome = getHideIncome(),
-            languageOptionVisible = isLanguageOptionVisible()
+            languageOptionVisible = isLanguageOptionVisible(),
+            autoBackupEnabled = autoBackupEnabled.value,
+            autoBackupFrequency = autoBackupFrequency.value,
+            autoBackupCustomDays = autoBackupCustomDays.intValue,
+            autoBackupKeepCount = autoBackupKeepCount.intValue,
+            autoBackupDirectoryUri = autoBackupDirectoryUri.value
         )
     }
 
@@ -118,6 +130,19 @@ class SettingsViewModel @Inject constructor(
         initializeTransfersAsIncomeExpense()
         initializeShowQuickLog()
         initializeStartDateOfMonth()
+        initializeAutoBackup()
+    }
+
+    private fun initializeAutoBackup() {
+        autoBackupEnabled.value = sharedPrefs.getBoolean(SharedPrefs.AUTO_BACKUP_ENABLED, false)
+        autoBackupFrequency.value =
+            sharedPrefs.getString(SharedPrefs.AUTO_BACKUP_FREQUENCY, "DAILY") ?: "DAILY"
+        autoBackupCustomDays.intValue =
+            sharedPrefs.getInt(SharedPrefs.AUTO_BACKUP_CUSTOM_DAYS, 3)
+        autoBackupKeepCount.intValue =
+            sharedPrefs.getInt(SharedPrefs.AUTO_BACKUP_KEEP_COUNT, 5)
+        autoBackupDirectoryUri.value =
+            sharedPrefs.getString(SharedPrefs.AUTO_BACKUP_DIRECTORY_URI, null)
     }
 
     private suspend fun initializeCurrency() {
@@ -282,6 +307,14 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetShowQuickLog -> setShowQuickLog(event.showQuickLog)
 
             is SettingsEvent.SetStartDateOfMonth -> setStartDateOfMonth(event.startDate)
+            is SettingsEvent.SaveAutoBackupConfig -> saveAutoBackupConfig(
+                enabled = event.enabled,
+                frequency = event.frequency,
+                customDays = event.customDays,
+                keepCount = event.keepCount,
+                directoryUri = event.directoryUri
+            )
+            SettingsEvent.RunAutoBackupNow -> autoBackupScheduler.runNow()
 
             SettingsEvent.DeleteCloudUserData -> deleteCloudUserData()
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
@@ -578,6 +611,29 @@ class SettingsViewModel @Inject constructor(
 
         viewModelScope.launch {
             sharedPrefs.putBoolean(SharedPrefs.SHOW_QUICK_LOG, show)
+        }
+    }
+
+    private fun saveAutoBackupConfig(
+        enabled: Boolean,
+        frequency: String,
+        customDays: Int,
+        keepCount: Int,
+        directoryUri: String?
+    ) {
+        autoBackupEnabled.value = enabled
+        autoBackupFrequency.value = frequency
+        autoBackupCustomDays.intValue = customDays.coerceAtLeast(1)
+        autoBackupKeepCount.intValue = keepCount.coerceAtLeast(1)
+        autoBackupDirectoryUri.value = directoryUri
+
+        viewModelScope.launch {
+            sharedPrefs.putBoolean(SharedPrefs.AUTO_BACKUP_ENABLED, enabled)
+            sharedPrefs.putString(SharedPrefs.AUTO_BACKUP_FREQUENCY, frequency)
+            sharedPrefs.putInt(SharedPrefs.AUTO_BACKUP_CUSTOM_DAYS, customDays.coerceAtLeast(1))
+            sharedPrefs.putInt(SharedPrefs.AUTO_BACKUP_KEEP_COUNT, keepCount.coerceAtLeast(1))
+            sharedPrefs.putString(SharedPrefs.AUTO_BACKUP_DIRECTORY_URI, directoryUri)
+            autoBackupScheduler.scheduleOrCancel()
         }
     }
 
