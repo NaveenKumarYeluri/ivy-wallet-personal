@@ -3,15 +3,19 @@ package com.ivy.wallet.ui.theme.modal.edit
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraintsScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -21,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -47,6 +52,7 @@ import com.ivy.wallet.ui.theme.Red
 import com.ivy.wallet.ui.theme.components.ItemIconSDefaultIcon
 import com.ivy.wallet.ui.theme.components.IvyBorderButton
 import com.ivy.wallet.ui.theme.components.IvyCircleButton
+import com.ivy.wallet.ui.theme.components.IvyIcon
 import com.ivy.wallet.ui.theme.components.WrapContentRow
 import com.ivy.wallet.ui.theme.findContrastTextColor
 import com.ivy.wallet.ui.theme.modal.IvyModal
@@ -71,6 +77,17 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
 ) {
     var selectedCategory by remember(initialCategory) {
         mutableStateOf(initialCategory)
+    }
+    var searchQuery by remember(visible) {
+        mutableStateOf("")
+    }
+    val filteredCategories = remember(categories, searchQuery) {
+        val query = searchQuery.trim()
+        if (query.isBlank()) {
+            categories
+        } else {
+            categories.filter { it.name.value.contains(query, ignoreCase = true) }
+        }
     }
 
     IvyModal(
@@ -98,10 +115,68 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
             text = stringResource(R.string.choose_category)
         )
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(16.dp))
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .clip(UI.shapes.rFull)
+                .background(UI.colors.medium, UI.shapes.rFull)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IvyIcon(
+                icon = R.drawable.ic_search,
+                tint = UI.colors.gray
+            )
+
+            Spacer(Modifier.width(10.dp))
+
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (searchQuery.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.search_categories),
+                        style = UI.typo.b2.style(
+                            color = UI.colors.gray,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                }
+
+                BasicTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    textStyle = UI.typo.b2.style(
+                        color = UI.colors.pureInverse,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    cursorBrush = SolidColor(UI.colors.pureInverse)
+                )
+            }
+
+            if (searchQuery.isNotEmpty()) {
+                Spacer(Modifier.width(8.dp))
+                IvyIcon(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { searchQuery = "" }
+                        .padding(4.dp),
+                    icon = R.drawable.ic_dismiss,
+                    tint = UI.colors.gray
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
 
         CategoryPicker(
-            categories = categories,
+            categories = filteredCategories,
             selectedCategory = selectedCategory,
             showCategoryModal = showCategoryModal,
             onEditCategory = {
