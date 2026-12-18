@@ -139,7 +139,7 @@ fun BoxWithConstraintsScope.ChooseCategoryModal(
             ) {
                 if (searchQuery.isEmpty()) {
                     Text(
-                        text = stringResource(R.string.search_categories),
+                        text = "Search categories...",
                         style = UI.typo.b2.style(
                             color = UI.colors.gray,
                             fontWeight = FontWeight.SemiBold
