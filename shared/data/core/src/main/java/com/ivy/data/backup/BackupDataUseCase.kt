@@ -501,12 +501,13 @@ class BackupDataUseCase @Inject constructor(
         val ivyWalletCompleteData = json.decodeFromString<IvyWalletCompleteData>(jsonString)
         val replacementPairs = getReplacementPairs(ivyWalletCompleteData)
 
-        var modifiedString = jsonString
-        replacementPairs.forEach {
-            modifiedString = modifiedString!!.replace("\"${it.first}\"", "\"${it.second}\"")
-        }
+        if (replacementPairs.isEmpty()) return jsonString
 
-        return modifiedString
+        val replacementMap = replacementPairs.associate { "\"${it.first}\"" to "\"${it.second}\"" }
+        val pattern = Regex(replacementMap.keys.joinToString("|") { Regex.escape(it) })
+        return pattern.replace(jsonString) { match ->
+            replacementMap[match.value] ?: match.value
+        }
     }
 
     private suspend fun insertDataToDb(
