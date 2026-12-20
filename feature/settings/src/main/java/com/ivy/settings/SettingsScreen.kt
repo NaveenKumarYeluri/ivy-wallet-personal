@@ -303,21 +303,27 @@ private fun BoxWithConstraintsScope.UI(
             .testTag("settings_lazy_column")
     ) {
         stickyHeader {
-            IvyToolbar(
-                onBack = { nav.onBackPressed() },
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(UI.colors.pure)
             ) {
-                Spacer(Modifier.weight(1f))
+                IvyToolbar(
+                    onBack = { nav.onBackPressed() },
+                ) {
+                    Spacer(Modifier.weight(1f))
 
-                val rootScreen = rootScreen()
-                Text(
-                    text = "${rootScreen.buildVersionName} (${rootScreen.buildVersionCode})",
-                    style = UI.typo.nC.style(
-                        color = UI.colors.gray,
-                        fontWeight = FontWeight.Bold
+                    val rootScreen = rootScreen()
+                    Text(
+                        text = "${rootScreen.buildVersionName} (${rootScreen.buildVersionCode})",
+                        style = UI.typo.nC.style(
+                            color = UI.colors.gray,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
-                )
 
-                Spacer(Modifier.width(32.dp))
+                    Spacer(Modifier.width(32.dp))
+                }
             }
             // onboarding toolbar include paddingBottom 16.dp
         }
