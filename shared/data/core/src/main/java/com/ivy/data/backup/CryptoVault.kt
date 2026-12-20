@@ -10,11 +10,14 @@ import javax.crypto.spec.SecretKeySpec
 
 object CryptoVault {
     private val MAGIC_HEADER = byteArrayOf(0x49, 0x56, 0x59, 0x42) // "IVYB"
-    private const val VERSION: Byte = 0x01
+    private const val VERSION_V1: Byte = 0x01
+    private const val VERSION_V2: Byte = 0x02
+    private const val CURRENT_VERSION: Byte = VERSION_V2
     private const val SALT_LENGTH = 16
     private const val IV_LENGTH = 12
     private const val TAG_LENGTH_BITS = 128
-    private const val PBKDF2_ITERATIONS = 65536
+    private const val PBKDF2_ITERATIONS_V1 = 65536
+    private const val PBKDF2_ITERATIONS_V2 = 210000
     private const val KEY_LENGTH_BITS = 256
 
     private val secureRandom = SecureRandom()
@@ -26,7 +29,7 @@ object CryptoVault {
         val iv = ByteArray(IV_LENGTH)
         secureRandom.nextBytes(iv)
 
-        val key = deriveKey(password, salt)
+        val key = deriveKey(password, salt, PBKDF2_ITERATIONS_V2)
 
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         val spec = GCMParameterSpec(TAG_LENGTH_BITS, iv)
@@ -36,7 +39,7 @@ object CryptoVault {
 
         val buffer = ByteBuffer.allocate(MAGIC_HEADER.size + 1 + SALT_LENGTH + IV_LENGTH + ciphertext.size)
         buffer.put(MAGIC_HEADER)
-        buffer.put(VERSION)
+        buffer.put(CURRENT_VERSION)
         buffer.put(salt)
         buffer.put(iv)
         buffer.put(ciphertext)
@@ -59,8 +62,10 @@ object CryptoVault {
         }
 
         val version = buffer.get()
-        if (version != VERSION) {
-            throw IllegalArgumentException("Unsupported vault version: $version")
+        val iterations = when (version) {
+            VERSION_V1 -> PBKDF2_ITERATIONS_V1
+            VERSION_V2 -> PBKDF2_ITERATIONS_V2
+            else -> throw IllegalArgumentException("Unsupported vault version: $version")
         }
 
         val salt = ByteArray(SALT_LENGTH)
@@ -72,7 +77,7 @@ object CryptoVault {
         val ciphertext = ByteArray(buffer.remaining())
         buffer.get(ciphertext)
 
-        val key = deriveKey(password, salt)
+        val key = deriveKey(password, salt, iterations)
 
         try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -84,12 +89,16 @@ object CryptoVault {
         }
     }
 
-    private fun deriveKey(password: CharArray, salt: ByteArray): SecretKeySpec {
+    private fun deriveKey(password: CharArray, salt: ByteArray, iterations: Int): SecretKeySpec {
         val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-        val spec = PBEKeySpec(password, salt, PBKDF2_ITERATIONS, KEY_LENGTH_BITS)
+        val spec = PBEKeySpec(password, salt, iterations, KEY_LENGTH_BITS)
         return try {
-            val secretKey = factory.generateSecret(spec)
-            SecretKeySpec(secretKey.encoded, "AES")
+            val keyBytes = factory.generateSecret(spec).encoded
+            try {
+                SecretKeySpec(keyBytes, "AES")
+            } finally {
+                keyBytes.fill(0)
+            }
         } finally {
             spec.clearPassword()
         }
