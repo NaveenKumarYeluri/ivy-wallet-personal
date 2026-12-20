@@ -452,6 +452,7 @@ class ReportViewModel @Inject constructor(
             val periodIncomes = periodTrns.filterIsInstance<Income>()
             val periodExpenses = periodTrns.filterIsInstance<Expense>()
 
+            val exchangeRateCache = mutableMapOf<String, Double>()
             suspend fun Transaction.baseAmount(): Double {
                 val (rawAmount, accId) = when (this) {
                     is Income -> value.amount.value to account.value
@@ -460,15 +461,18 @@ class ReportViewModel @Inject constructor(
                 }
                 val fromCurrency = accountsById[accId]?.currency ?: baseCurrency
                 if (fromCurrency == baseCurrency) return rawAmount
-                return exchangeAct(
-                    ExchangeAct.Input(
-                        data = ExchangeData(
-                            baseCurrency = baseCurrency,
-                            fromCurrency = fromCurrency.toOption()
-                        ),
-                        amount = rawAmount.toBigDecimal()
-                    )
-                ).getOrNull()?.toDouble() ?: rawAmount
+                val rate = exchangeRateCache.getOrPut(fromCurrency) {
+                    exchangeAct(
+                        ExchangeAct.Input(
+                            data = ExchangeData(
+                                baseCurrency = baseCurrency,
+                                fromCurrency = fromCurrency.toOption()
+                            ),
+                            amount = 1.0.toBigDecimal()
+                        )
+                    ).getOrNull()?.toDouble() ?: 1.0
+                }
+                return rawAmount * rate
             }
 
             val trnAmounts = periodTrns.associate { it.id.value to it.baseAmount() }
@@ -733,7 +737,9 @@ class ReportViewModel @Inject constructor(
             peakBalance = trendPts.maxOfOrNull { it.balance } ?: openingBalance
             lowestBalance = trendPts.minOfOrNull { it.balance } ?: openingBalance
 
-            transactions = periodTrns.map { it.toLegacy(transactionMapper) }.toImmutableList()
+            val legacyPeriodTrns = periodTrns.map { it.toLegacy(transactionMapper) }.toImmutableList()
+            history = legacyPeriodTrns
+            transactions = legacyPeriodTrns
             savingsGoals = savingsGoalRepository.getAll()
             loading = false
             hasLoadedOnce = true
