@@ -52,7 +52,7 @@ class AutoBackupExecutor @Inject constructor(
         if (dirUriStr.isNullOrBlank()) {
             return@withContext Result.failure(IllegalStateException("Backup directory not selected."))
         }
-        val password = sharedPrefs.getString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, null)
+        val password = sharedPrefs.getSecretString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, null)
         if (password.isNullOrBlank() || password.length < 4) {
             return@withContext Result.failure(IllegalStateException("Vault password must be at least 4 characters."))
         }

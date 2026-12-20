@@ -31,7 +31,7 @@ class WorkManagerAutoBackupScheduler @Inject constructor(
     }
 
     override fun scheduleEncryptedOrCancel() {
-        val password = sharedPrefs.getString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, null)
+        val password = sharedPrefs.getSecretString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, null)
         val hasPassword = !password.isNullOrBlank() && password.length >= 4
         schedulePeriodic(
             workName = AutoBackupWorker.UNIQUE_ENCRYPTED_WORK_NAME,

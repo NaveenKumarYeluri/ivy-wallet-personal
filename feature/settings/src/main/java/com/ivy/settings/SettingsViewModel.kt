@@ -168,7 +168,7 @@ class SettingsViewModel @Inject constructor(
         autoEncryptBackupDirectoryUri.value =
             sharedPrefs.getString(SharedPrefs.AUTO_ENCRYPT_BACKUP_DIRECTORY_URI, null)
         autoEncryptBackupPassword.value =
-            sharedPrefs.getString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, "") ?: ""
+            sharedPrefs.getSecretString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, "") ?: ""
     }
 
     private suspend fun initializeCurrency() {
@@ -711,7 +711,7 @@ class SettingsViewModel @Inject constructor(
         sharedPrefs.putInt(SharedPrefs.AUTO_ENCRYPT_BACKUP_CUSTOM_DAYS, customDays.coerceAtLeast(1))
         sharedPrefs.putInt(SharedPrefs.AUTO_ENCRYPT_BACKUP_KEEP_COUNT, keepCount.coerceAtLeast(1))
         sharedPrefs.putString(SharedPrefs.AUTO_ENCRYPT_BACKUP_DIRECTORY_URI, directoryUri)
-        sharedPrefs.putString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, password)
+        sharedPrefs.putSecretString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, password)
         autoBackupScheduler.scheduleEncryptedOrCancel()
     }
 

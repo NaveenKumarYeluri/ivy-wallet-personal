@@ -1,7 +1,15 @@
 package com.ivy.base.legacy
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import javax.inject.Inject
 
 @Deprecated("Use IvyWalletDataStore instead.")
@@ -11,6 +19,11 @@ class SharedPrefs @Inject constructor(
 ) {
     companion object {
         private const val PREFS_FILENAME = "ivy_wallet_prefs"
+        private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
+        private const val KEYSTORE_ALIAS = "ivy_wallet_prefs_secret_key"
+        private const val SECRET_PREFIX = "enc_v1:"
+        private const val GCM_IV_SIZE = 12
+        private const val GCM_TAG_BITS = 128
 
         const val ONBOARDING_COMPLETED = "onboarding_completed"
 
@@ -123,6 +136,72 @@ class SharedPrefs @Inject constructor(
 
     fun getString(key: String, defValue: String?): String? {
         return preferences.getString(key, defValue)
+    }
+
+    /**
+     * Encrypts and stores a sensitive string using an Android Keystore AES-256-GCM key.
+     */
+    fun putSecretString(key: String, value: String?) {
+        if (value.isNullOrEmpty()) {
+            preferences.edit().remove(key).apply()
+            return
+        }
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateSecretKey())
+        val iv = cipher.iv
+        val ciphertext = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val combined = ByteArray(iv.size + ciphertext.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(ciphertext, 0, combined, iv.size, ciphertext.size)
+        val encoded = SECRET_PREFIX + Base64.encodeToString(combined, Base64.NO_WRAP)
+        preferences.edit().putString(key, encoded).apply()
+    }
+
+    /**
+     * Reads and decrypts a string stored via [putSecretString].
+     * Transparently migrates legacy plaintext values if found.
+     */
+    fun getSecretString(key: String, defValue: String? = null): String? {
+        val raw = preferences.getString(key, null) ?: return defValue
+        if (!raw.startsWith(SECRET_PREFIX)) {
+            // Migrate legacy plaintext value to Keystore-encrypted form
+            runCatching { putSecretString(key, raw) }
+            return raw
+        }
+        return runCatching {
+            val combined = Base64.decode(raw.removePrefix(SECRET_PREFIX), Base64.NO_WRAP)
+            if (combined.size <= GCM_IV_SIZE) return defValue
+            val iv = combined.copyOfRange(0, GCM_IV_SIZE)
+            val ciphertext = combined.copyOfRange(GCM_IV_SIZE, combined.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(
+                Cipher.DECRYPT_MODE,
+                getOrCreateSecretKey(),
+                GCMParameterSpec(GCM_TAG_BITS, iv)
+            )
+            String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+        }.getOrElse { defValue }
+    }
+
+    private fun getOrCreateSecretKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+        val existing = keyStore.getKey(KEYSTORE_ALIAS, null) as? SecretKey
+        if (existing != null) return existing
+        val keyGenerator = KeyGenerator.getInstance(
+            KeyProperties.KEY_ALGORITHM_AES,
+            KEYSTORE_PROVIDER
+        )
+        keyGenerator.init(
+            KeyGenParameterSpec.Builder(
+                KEYSTORE_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+                .build()
+        )
+        return keyGenerator.generateKey()
     }
 
     fun remove(key: String) {
