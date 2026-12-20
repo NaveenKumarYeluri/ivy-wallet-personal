@@ -45,3 +45,8 @@
 # Arrow & Coroutines
 -dontwarn arrow.**
 -keep class arrow.** { *; }
+
+# WorkManager Hilt workers
+-keep class * extends androidx.work.ListenableWorker {
+    <init>(...);
+}

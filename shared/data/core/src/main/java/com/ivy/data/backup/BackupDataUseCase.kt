@@ -89,8 +89,11 @@ class BackupDataUseCase @Inject constructor(
             endInstant = endInstant
         )
         val file = createJsonDataFile(jsonString)
-        zip(context = context, zipFileUri, listOf(file))
-        clearCacheDir()
+        try {
+            zip(context = context, zipFileUri, listOf(file))
+        } finally {
+            file.delete()
+        }
     }
 
     suspend fun exportEncryptedVault(

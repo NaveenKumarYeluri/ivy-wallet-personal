@@ -16,6 +16,7 @@ import com.ivy.base.legacy.SharedPrefs
 import com.ivy.base.legacy.Theme
 import com.ivy.base.legacy.ThemeAccent
 import com.ivy.base.legacy.refreshWidget
+import com.ivy.data.backup.AutoBackupExecutor
 import com.ivy.data.backup.BackupDataUseCase
 import com.ivy.data.db.dao.read.SettingsDao
 import com.ivy.data.db.dao.write.WriteSettingsDao
@@ -63,6 +64,7 @@ class SettingsViewModel @Inject constructor(
     private val exportCsvUseCase: ExportCsvUseCase,
     private val transactionReminderLogic: TransactionReminderLogic,
     private val autoBackupScheduler: AutoBackupScheduler,
+    private val autoBackupExecutor: AutoBackupExecutor,
     @ApplicationContext private val context: Context
 ) : ComposeViewModel<SettingsState, SettingsEvent>() {
 
@@ -314,7 +316,7 @@ class SettingsViewModel @Inject constructor(
                 keepCount = event.keepCount,
                 directoryUri = event.directoryUri
             )
-            SettingsEvent.RunAutoBackupNow -> autoBackupScheduler.runNow()
+            SettingsEvent.RunAutoBackupNow -> runAutoBackupNow()
 
             SettingsEvent.DeleteCloudUserData -> deleteCloudUserData()
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
@@ -614,6 +616,27 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    private fun runAutoBackupNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            progressState.value = true
+            val result = autoBackupExecutor.runZipBackup()
+            progressState.value = false
+            uiThread {
+                val msg = result.fold(
+                    onSuccess = { fileName -> "Auto backup saved: $fileName" },
+                    onFailure = { err ->
+                        "Auto backup failed: ${err.localizedMessage ?: "Check folder permissions"}"
+                    }
+                )
+                android.widget.Toast.makeText(
+                    context,
+                    msg,
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
     private fun saveAutoBackupConfig(
         enabled: Boolean,
         frequency: String,
@@ -627,14 +650,12 @@ class SettingsViewModel @Inject constructor(
         autoBackupKeepCount.intValue = keepCount.coerceAtLeast(1)
         autoBackupDirectoryUri.value = directoryUri
 
-        viewModelScope.launch {
-            sharedPrefs.putBoolean(SharedPrefs.AUTO_BACKUP_ENABLED, enabled)
-            sharedPrefs.putString(SharedPrefs.AUTO_BACKUP_FREQUENCY, frequency)
-            sharedPrefs.putInt(SharedPrefs.AUTO_BACKUP_CUSTOM_DAYS, customDays.coerceAtLeast(1))
-            sharedPrefs.putInt(SharedPrefs.AUTO_BACKUP_KEEP_COUNT, keepCount.coerceAtLeast(1))
-            sharedPrefs.putString(SharedPrefs.AUTO_BACKUP_DIRECTORY_URI, directoryUri)
-            autoBackupScheduler.scheduleOrCancel()
-        }
+        sharedPrefs.putBoolean(SharedPrefs.AUTO_BACKUP_ENABLED, enabled)
+        sharedPrefs.putString(SharedPrefs.AUTO_BACKUP_FREQUENCY, frequency)
+        sharedPrefs.putInt(SharedPrefs.AUTO_BACKUP_CUSTOM_DAYS, customDays.coerceAtLeast(1))
+        sharedPrefs.putInt(SharedPrefs.AUTO_BACKUP_KEEP_COUNT, keepCount.coerceAtLeast(1))
+        sharedPrefs.putString(SharedPrefs.AUTO_BACKUP_DIRECTORY_URI, directoryUri)
+        autoBackupScheduler.scheduleOrCancel()
     }
 
     private fun setStartDateOfMonth(startDate: Int) {
