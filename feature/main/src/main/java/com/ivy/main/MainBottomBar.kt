@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.ivy.design.l0_system.UI
@@ -130,7 +131,7 @@ fun BoxWithConstraintsScope.BottomBar(
             name = stringResource(R.string.home),
             selected = tab == MainTab.HOME,
             selectedColor = UI.colors.primary,
-            weight = 1f
+            weight = if (tab == MainTab.ACCOUNTS) 0.7f else 1f
         ) {
             selectTab(MainTab.HOME)
         }
@@ -140,7 +141,7 @@ fun BoxWithConstraintsScope.BottomBar(
             name = stringResource(R.string.accounts),
             selected = tab == MainTab.ACCOUNTS,
             selectedColor = UI.colors.primary,
-            weight = 1f
+            weight = if (tab == MainTab.ACCOUNTS) 1.3f else 1f
         ) {
             selectTab(MainTab.ACCOUNTS)
         }
@@ -638,6 +639,9 @@ private fun RowScope.Tab(
 
             Text(
                 text = name,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
                 style = UI.typo.c.style(
                     fontWeight = FontWeight.Bold,
                     color = selectedColor
