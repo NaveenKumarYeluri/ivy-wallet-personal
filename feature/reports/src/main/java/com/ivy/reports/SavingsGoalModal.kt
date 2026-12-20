@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
@@ -60,10 +61,22 @@ fun BoxWithConstraintsScope.SavingsGoalModal(
     onSave: (SavingsGoal) -> Unit,
     onDelete: ((String) -> Unit)? = null
 ) {
-    var name by remember(goal, visible) { mutableStateOf(goal?.name ?: "") }
-    var targetAmountStr by remember(goal, visible) { mutableStateOf(goal?.targetAmount?.let { if (it > 0) it.toLong().toString() else "" } ?: "") }
-    var currentAmountStr by remember(goal, visible) { mutableStateOf(goal?.currentAmount?.let { if (it > 0) it.toLong().toString() else "" } ?: "") }
-    var targetDate by remember(goal, visible) { mutableStateOf(goal?.targetDate ?: "") }
+    var nameField by remember(goal, visible) {
+        val text = goal?.name ?: ""
+        mutableStateOf(TextFieldValue(text, selection = TextRange(text.length)))
+    }
+    var targetAmountField by remember(goal, visible) {
+        val text = goal?.targetAmount?.let { if (it > 0) it.toLong().toString() else "" } ?: ""
+        mutableStateOf(TextFieldValue(text, selection = TextRange(text.length)))
+    }
+    var currentAmountField by remember(goal, visible) {
+        val text = goal?.currentAmount?.let { if (it > 0) it.toLong().toString() else "" } ?: ""
+        mutableStateOf(TextFieldValue(text, selection = TextRange(text.length)))
+    }
+    var targetDateField by remember(goal, visible) {
+        val text = goal?.targetDate ?: ""
+        mutableStateOf(TextFieldValue(text, selection = TextRange(text.length)))
+    }
     var selectedColor by remember(goal, visible) { mutableIntStateOf(goal?.color ?: GOAL_PRESET_COLORS[0].toArgb()) }
     var errorMessage by remember(goal, visible) { mutableStateOf<String?>(null) }
 
@@ -75,10 +88,10 @@ fun BoxWithConstraintsScope.SavingsGoalModal(
         dismiss = dismiss,
         PrimaryAction = {
             ModalSave {
-                val targetAmount = targetAmountStr.toDoubleOrNull() ?: 0.0
-                val currentAmount = currentAmountStr.toDoubleOrNull() ?: 0.0
+                val targetAmount = targetAmountField.text.toDoubleOrNull() ?: 0.0
+                val currentAmount = currentAmountField.text.toDoubleOrNull() ?: 0.0
 
-                if (name.isBlank()) {
+                if (nameField.text.isBlank()) {
                     errorMessage = "Please enter a goal name"
                 } else if (targetAmount <= 0.0) {
                     errorMessage = "Target amount must be greater than 0"
@@ -86,10 +99,10 @@ fun BoxWithConstraintsScope.SavingsGoalModal(
                     errorMessage = null
                     val newGoal = SavingsGoal(
                         id = goal?.id ?: UUID.randomUUID().toString(),
-                        name = name.trim(),
+                        name = nameField.text.trim(),
                         targetAmount = targetAmount,
                         currentAmount = currentAmount,
-                        targetDate = targetDate.trim().ifEmpty { null },
+                        targetDate = targetDateField.text.trim().ifEmpty { null },
                         color = selectedColor
                     )
                     onSave(newGoal)
@@ -131,37 +144,53 @@ fun BoxWithConstraintsScope.SavingsGoalModal(
 
         Column(modifier = Modifier.padding(horizontal = 32.dp)) {
             IvyTitleTextField(
-                value = TextFieldValue(name),
+                value = nameField,
                 hint = "Goal name (e.g. Emergency Fund, New Laptop)"
             ) {
-                name = it.text
+                nameField = it
             }
 
             Spacer(Modifier.height(16.dp))
 
             IvyTitleTextField(
-                value = TextFieldValue(targetAmountStr),
+                value = targetAmountField,
                 hint = "Target amount ($currency)"
-            ) {
-                targetAmountStr = it.text.filter { ch -> ch.isDigit() || ch == '.' }
+            ) { newVal ->
+                val filtered = newVal.text.filter { ch -> ch.isDigit() || ch == '.' }
+                targetAmountField = if (filtered == newVal.text) {
+                    newVal
+                } else {
+                    TextFieldValue(
+                        text = filtered,
+                        selection = TextRange(newVal.selection.start.coerceAtMost(filtered.length))
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
 
             IvyTitleTextField(
-                value = TextFieldValue(currentAmountStr),
+                value = currentAmountField,
                 hint = "Current saved amount ($currency) [Optional]"
-            ) {
-                currentAmountStr = it.text.filter { ch -> ch.isDigit() || ch == '.' }
+            ) { newVal ->
+                val filtered = newVal.text.filter { ch -> ch.isDigit() || ch == '.' }
+                currentAmountField = if (filtered == newVal.text) {
+                    newVal
+                } else {
+                    TextFieldValue(
+                        text = filtered,
+                        selection = TextRange(newVal.selection.start.coerceAtMost(filtered.length))
+                    )
+                }
             }
 
             Spacer(Modifier.height(16.dp))
 
             IvyTitleTextField(
-                value = TextFieldValue(targetDate),
+                value = targetDateField,
                 hint = "Target date (e.g. Dec 2027) [Optional]"
             ) {
-                targetDate = it.text
+                targetDateField = it
             }
 
             Spacer(Modifier.height(16.dp))
@@ -226,7 +255,7 @@ fun BoxWithConstraintsScope.QuickDepositModal(
 ) {
     if (goal == null) return
 
-    var amountStr by remember(goal, visible) { mutableStateOf("") }
+    var amountField by remember(goal, visible) { mutableStateOf(TextFieldValue("")) }
     var errorMessage by remember(goal, visible) { mutableStateOf<String?>(null) }
 
     val actionName = if (isDeposit) "Deposit to" else "Withdraw from"
@@ -237,7 +266,7 @@ fun BoxWithConstraintsScope.QuickDepositModal(
         dismiss = dismiss,
         PrimaryAction = {
             ModalSave {
-                val amt = amountStr.toDoubleOrNull() ?: 0.0
+                val amt = amountField.text.toDoubleOrNull() ?: 0.0
                 if (amt <= 0.0) {
                     errorMessage = "Please enter an amount greater than 0"
                 } else if (!isDeposit && amt > goal.currentAmount) {
@@ -275,10 +304,18 @@ fun BoxWithConstraintsScope.QuickDepositModal(
 
         Column(modifier = Modifier.padding(horizontal = 32.dp)) {
             IvyTitleTextField(
-                value = TextFieldValue(amountStr),
+                value = amountField,
                 hint = "Amount ($currency)"
-            ) {
-                amountStr = it.text.filter { ch -> ch.isDigit() || ch == '.' }
+            ) { newVal ->
+                val filtered = newVal.text.filter { ch -> ch.isDigit() || ch == '.' }
+                amountField = if (filtered == newVal.text) {
+                    newVal
+                } else {
+                    TextFieldValue(
+                        text = filtered,
+                        selection = TextRange(newVal.selection.start.coerceAtMost(filtered.length))
+                    )
+                }
             }
 
             Spacer(Modifier.height(14.dp))
@@ -294,8 +331,12 @@ fun BoxWithConstraintsScope.QuickDepositModal(
                             .clip(RoundedCornerShape(8.dp))
                             .background(UI.colors.medium)
                             .clickable {
-                                val current = amountStr.toDoubleOrNull() ?: 0.0
-                                amountStr = (current + quickVal).toInt().toString()
+                                val current = amountField.text.toDoubleOrNull() ?: 0.0
+                                val updated = (current + quickVal).toInt().toString()
+                                amountField = TextFieldValue(
+                                    text = updated,
+                                    selection = TextRange(updated.length)
+                                )
                             }
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
