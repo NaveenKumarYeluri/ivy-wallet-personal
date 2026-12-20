@@ -131,6 +131,27 @@ fun BoxWithConstraintsScope.SettingsScreen() {
         onRunAutoBackupNow = {
             viewModel.onEvent(SettingsEvent.RunAutoBackupNow)
         },
+        autoEncryptBackupEnabled = uiState.autoEncryptBackupEnabled,
+        autoEncryptBackupFrequency = uiState.autoEncryptBackupFrequency,
+        autoEncryptBackupCustomDays = uiState.autoEncryptBackupCustomDays,
+        autoEncryptBackupKeepCount = uiState.autoEncryptBackupKeepCount,
+        autoEncryptBackupDirectoryUri = uiState.autoEncryptBackupDirectoryUri,
+        autoEncryptBackupPassword = uiState.autoEncryptBackupPassword,
+        onSaveAutoEncryptBackup = { enabled, frequency, customDays, keepCount, dirUri, password ->
+            viewModel.onEvent(
+                SettingsEvent.SaveAutoEncryptBackupConfig(
+                    enabled = enabled,
+                    frequency = frequency,
+                    customDays = customDays,
+                    keepCount = keepCount,
+                    directoryUri = dirUri,
+                    password = password
+                )
+            )
+        },
+        onRunAutoEncryptBackupNow = {
+            viewModel.onEvent(SettingsEvent.RunAutoEncryptBackupNow)
+        },
         onSetCurrency = {
             viewModel.onEvent(SettingsEvent.SetCurrency(it))
         },
@@ -244,6 +265,14 @@ private fun BoxWithConstraintsScope.UI(
     autoBackupDirectoryUri: String? = null,
     onSaveAutoBackup: (Boolean, String, Int, Int, String?) -> Unit = { _, _, _, _, _ -> },
     onRunAutoBackupNow: () -> Unit = {},
+    autoEncryptBackupEnabled: Boolean = false,
+    autoEncryptBackupFrequency: String = "DAILY",
+    autoEncryptBackupCustomDays: Int = 3,
+    autoEncryptBackupKeepCount: Int = 5,
+    autoEncryptBackupDirectoryUri: String? = null,
+    autoEncryptBackupPassword: String = "",
+    onSaveAutoEncryptBackup: (Boolean, String, Int, Int, String?, String) -> Unit = { _, _, _, _, _, _ -> },
+    onRunAutoEncryptBackupNow: () -> Unit = {},
     onDeleteAllUserData: () -> Unit = {},
     onDeleteCloudUserData: () -> Unit = {},
     onSwitchLanguage: () -> Unit = {}
@@ -262,6 +291,7 @@ private fun BoxWithConstraintsScope.UI(
     var pendingExportAction by remember { mutableStateOf<String?>(null) }
     var pendingVaultExportRange by remember { mutableStateOf(ExportDateRange()) }
     var autoBackupModalVisible by remember { mutableStateOf(false) }
+    var autoEncryptBackupModalVisible by remember { mutableStateOf(false) }
     val ivyCtx = com.ivy.legacy.ivyWalletCtx()
     val nav = navigation()
 
@@ -357,7 +387,7 @@ private fun BoxWithConstraintsScope.UI(
 
             SettingsDefaultButton(
                 icon = R.drawable.ic_vue_security_shield,
-                text = "Auto Backup",
+                text = "Auto Backup (ZIP)",
                 description = autoBackupDesc,
                 iconPadding = 8.dp
             ) {
@@ -373,6 +403,29 @@ private fun BoxWithConstraintsScope.UI(
                 iconPadding = 8.dp
             ) {
                 pendingExportAction = "vault"
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            val autoEncryptDesc = if (autoEncryptBackupEnabled) {
+                val freqLabel = when (autoEncryptBackupFrequency) {
+                    "WEEKLY" -> "Weekly"
+                    "MONTHLY" -> "Monthly"
+                    "CUSTOM" -> "Every $autoEncryptBackupCustomDays days"
+                    else -> "Daily"
+                }
+                "$freqLabel • Keep $autoEncryptBackupKeepCount"
+            } else {
+                "Off • Schedule encrypted .ivybkp auto backup"
+            }
+
+            SettingsDefaultButton(
+                icon = R.drawable.ic_vue_security_shield_security,
+                text = "Auto Backup (Encrypted)",
+                description = autoEncryptDesc,
+                iconPadding = 8.dp
+            ) {
+                autoEncryptBackupModalVisible = true
             }
 
             Spacer(Modifier.height(12.dp))
@@ -697,14 +750,33 @@ private fun BoxWithConstraintsScope.UI(
 
     AutoBackupModal(
         visible = autoBackupModalVisible,
+        title = "Auto Backup (ZIP)",
+        requirePassword = false,
         initialEnabled = autoBackupEnabled,
         initialFrequency = autoBackupFrequency,
         initialCustomDays = autoBackupCustomDays,
         initialKeepCount = autoBackupKeepCount,
         initialDirectoryUri = autoBackupDirectoryUri,
         dismiss = { autoBackupModalVisible = false },
-        onSave = onSaveAutoBackup,
+        onSave = { enabled, freq, days, keep, dir, _ ->
+            onSaveAutoBackup(enabled, freq, days, keep, dir)
+        },
         onBackupNow = onRunAutoBackupNow
+    )
+
+    AutoBackupModal(
+        visible = autoEncryptBackupModalVisible,
+        title = "Auto Backup (Encrypted)",
+        requirePassword = true,
+        initialEnabled = autoEncryptBackupEnabled,
+        initialFrequency = autoEncryptBackupFrequency,
+        initialCustomDays = autoEncryptBackupCustomDays,
+        initialKeepCount = autoEncryptBackupKeepCount,
+        initialDirectoryUri = autoEncryptBackupDirectoryUri,
+        initialPassword = autoEncryptBackupPassword,
+        dismiss = { autoEncryptBackupModalVisible = false },
+        onSave = onSaveAutoEncryptBackup,
+        onBackupNow = onRunAutoEncryptBackupNow
     )
 
     ExportRangeModal(

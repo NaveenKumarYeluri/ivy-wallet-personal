@@ -47,6 +47,33 @@ class AutoBackupExecutor @Inject constructor(
         }
     }
 
+    suspend fun runEncryptedBackup(): Result<String> = withContext(dispatchersProvider.io) {
+        val dirUriStr = sharedPrefs.getString(SharedPrefs.AUTO_ENCRYPT_BACKUP_DIRECTORY_URI, null)
+        if (dirUriStr.isNullOrBlank()) {
+            return@withContext Result.failure(IllegalStateException("Backup directory not selected."))
+        }
+        val password = sharedPrefs.getString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, null)
+        if (password.isNullOrBlank() || password.length < 4) {
+            return@withContext Result.failure(IllegalStateException("Vault password must be at least 4 characters."))
+        }
+
+        val keepCount =
+            sharedPrefs.getInt(SharedPrefs.AUTO_ENCRYPT_BACKUP_KEEP_COUNT, 5).coerceAtLeast(1)
+        executeDirectoryBackup(
+            dirUriStr = dirUriStr,
+            filePrefix = ENCRYPTED_FILE_PREFIX,
+            fileSuffix = ENCRYPTED_FILE_SUFFIX,
+            mimeType = "application/octet-stream",
+            keepCount = keepCount,
+            lastTimeKey = SharedPrefs.AUTO_ENCRYPT_BACKUP_LAST_TIME
+        ) { targetUri ->
+            backupDataUseCase.exportEncryptedVault(
+                vaultUri = targetUri,
+                password = password.toCharArray()
+            )
+        }
+    }
+
     private suspend fun executeDirectoryBackup(
         dirUriStr: String,
         filePrefix: String,

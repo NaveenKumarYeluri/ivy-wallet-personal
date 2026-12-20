@@ -50,6 +50,15 @@ sealed interface SettingsEvent {
         val directoryUri: String?
     ) : SettingsEvent
     data object RunAutoBackupNow : SettingsEvent
+    data class SaveAutoEncryptBackupConfig(
+        val enabled: Boolean,
+        val frequency: String,
+        val customDays: Int,
+        val keepCount: Int,
+        val directoryUri: String?,
+        val password: String
+    ) : SettingsEvent
+    data object RunAutoEncryptBackupNow : SettingsEvent
     data object DeleteCloudUserData : SettingsEvent
     data object DeleteAllUserData : SettingsEvent
     data object SwitchLanguage : SettingsEvent

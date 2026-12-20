@@ -88,6 +88,12 @@ class SettingsViewModel @Inject constructor(
     private val autoBackupCustomDays = mutableIntStateOf(3)
     private val autoBackupKeepCount = mutableIntStateOf(5)
     private val autoBackupDirectoryUri = mutableStateOf<String?>(null)
+    private val autoEncryptBackupEnabled = mutableStateOf(false)
+    private val autoEncryptBackupFrequency = mutableStateOf("DAILY")
+    private val autoEncryptBackupCustomDays = mutableIntStateOf(3)
+    private val autoEncryptBackupKeepCount = mutableIntStateOf(5)
+    private val autoEncryptBackupDirectoryUri = mutableStateOf<String?>(null)
+    private val autoEncryptBackupPassword = mutableStateOf("")
 
     @Composable
     override fun uiState(): SettingsState {
@@ -116,7 +122,13 @@ class SettingsViewModel @Inject constructor(
             autoBackupFrequency = autoBackupFrequency.value,
             autoBackupCustomDays = autoBackupCustomDays.intValue,
             autoBackupKeepCount = autoBackupKeepCount.intValue,
-            autoBackupDirectoryUri = autoBackupDirectoryUri.value
+            autoBackupDirectoryUri = autoBackupDirectoryUri.value,
+            autoEncryptBackupEnabled = autoEncryptBackupEnabled.value,
+            autoEncryptBackupFrequency = autoEncryptBackupFrequency.value,
+            autoEncryptBackupCustomDays = autoEncryptBackupCustomDays.intValue,
+            autoEncryptBackupKeepCount = autoEncryptBackupKeepCount.intValue,
+            autoEncryptBackupDirectoryUri = autoEncryptBackupDirectoryUri.value,
+            autoEncryptBackupPassword = autoEncryptBackupPassword.value
         )
     }
 
@@ -145,6 +157,18 @@ class SettingsViewModel @Inject constructor(
             sharedPrefs.getInt(SharedPrefs.AUTO_BACKUP_KEEP_COUNT, 5)
         autoBackupDirectoryUri.value =
             sharedPrefs.getString(SharedPrefs.AUTO_BACKUP_DIRECTORY_URI, null)
+        autoEncryptBackupEnabled.value =
+            sharedPrefs.getBoolean(SharedPrefs.AUTO_ENCRYPT_BACKUP_ENABLED, false)
+        autoEncryptBackupFrequency.value =
+            sharedPrefs.getString(SharedPrefs.AUTO_ENCRYPT_BACKUP_FREQUENCY, "DAILY") ?: "DAILY"
+        autoEncryptBackupCustomDays.intValue =
+            sharedPrefs.getInt(SharedPrefs.AUTO_ENCRYPT_BACKUP_CUSTOM_DAYS, 3)
+        autoEncryptBackupKeepCount.intValue =
+            sharedPrefs.getInt(SharedPrefs.AUTO_ENCRYPT_BACKUP_KEEP_COUNT, 5)
+        autoEncryptBackupDirectoryUri.value =
+            sharedPrefs.getString(SharedPrefs.AUTO_ENCRYPT_BACKUP_DIRECTORY_URI, null)
+        autoEncryptBackupPassword.value =
+            sharedPrefs.getString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, "") ?: ""
     }
 
     private suspend fun initializeCurrency() {
@@ -317,6 +341,15 @@ class SettingsViewModel @Inject constructor(
                 directoryUri = event.directoryUri
             )
             SettingsEvent.RunAutoBackupNow -> runAutoBackupNow()
+            is SettingsEvent.SaveAutoEncryptBackupConfig -> saveAutoEncryptBackupConfig(
+                enabled = event.enabled,
+                frequency = event.frequency,
+                customDays = event.customDays,
+                keepCount = event.keepCount,
+                directoryUri = event.directoryUri,
+                password = event.password
+            )
+            SettingsEvent.RunAutoEncryptBackupNow -> runAutoEncryptBackupNow()
 
             SettingsEvent.DeleteCloudUserData -> deleteCloudUserData()
             SettingsEvent.DeleteAllUserData -> deleteAllUserData()
@@ -635,6 +668,51 @@ class SettingsViewModel @Inject constructor(
                 ).show()
             }
         }
+    }
+
+    private fun runAutoEncryptBackupNow() {
+        viewModelScope.launch(Dispatchers.IO) {
+            progressState.value = true
+            val result = autoBackupExecutor.runEncryptedBackup()
+            progressState.value = false
+            uiThread {
+                val msg = result.fold(
+                    onSuccess = { fileName -> "Encrypted auto backup saved: $fileName" },
+                    onFailure = { err ->
+                        "Encrypted auto backup failed: ${err.localizedMessage ?: "Check folder permissions"}"
+                    }
+                )
+                android.widget.Toast.makeText(
+                    context,
+                    msg,
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    private fun saveAutoEncryptBackupConfig(
+        enabled: Boolean,
+        frequency: String,
+        customDays: Int,
+        keepCount: Int,
+        directoryUri: String?,
+        password: String
+    ) {
+        autoEncryptBackupEnabled.value = enabled
+        autoEncryptBackupFrequency.value = frequency
+        autoEncryptBackupCustomDays.intValue = customDays.coerceAtLeast(1)
+        autoEncryptBackupKeepCount.intValue = keepCount.coerceAtLeast(1)
+        autoEncryptBackupDirectoryUri.value = directoryUri
+        autoEncryptBackupPassword.value = password
+
+        sharedPrefs.putBoolean(SharedPrefs.AUTO_ENCRYPT_BACKUP_ENABLED, enabled)
+        sharedPrefs.putString(SharedPrefs.AUTO_ENCRYPT_BACKUP_FREQUENCY, frequency)
+        sharedPrefs.putInt(SharedPrefs.AUTO_ENCRYPT_BACKUP_CUSTOM_DAYS, customDays.coerceAtLeast(1))
+        sharedPrefs.putInt(SharedPrefs.AUTO_ENCRYPT_BACKUP_KEEP_COUNT, keepCount.coerceAtLeast(1))
+        sharedPrefs.putString(SharedPrefs.AUTO_ENCRYPT_BACKUP_DIRECTORY_URI, directoryUri)
+        sharedPrefs.putString(SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD, password)
+        autoBackupScheduler.scheduleEncryptedOrCancel()
     }
 
     private fun saveAutoBackupConfig(

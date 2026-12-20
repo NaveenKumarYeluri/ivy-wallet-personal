@@ -46,6 +46,13 @@ class SharedPrefs @Inject constructor(
         const val AUTO_BACKUP_KEEP_COUNT = "auto_backup_keep_count"
         const val AUTO_BACKUP_DIRECTORY_URI = "auto_backup_directory_uri"
         const val AUTO_BACKUP_LAST_TIME = "auto_backup_last_time"
+        const val AUTO_ENCRYPT_BACKUP_ENABLED = "auto_encrypt_backup_enabled"
+        const val AUTO_ENCRYPT_BACKUP_FREQUENCY = "auto_encrypt_backup_frequency"
+        const val AUTO_ENCRYPT_BACKUP_CUSTOM_DAYS = "auto_encrypt_backup_custom_days"
+        const val AUTO_ENCRYPT_BACKUP_KEEP_COUNT = "auto_encrypt_backup_keep_count"
+        const val AUTO_ENCRYPT_BACKUP_DIRECTORY_URI = "auto_encrypt_backup_directory_uri"
+        const val AUTO_ENCRYPT_BACKUP_PASSWORD = "auto_encrypt_backup_password"
+        const val AUTO_ENCRYPT_BACKUP_LAST_TIME = "auto_encrypt_backup_last_time"
     }
 
     private val preferences = appContext.getSharedPreferences(PREFS_FILENAME, Context.MODE_PRIVATE)

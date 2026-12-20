@@ -24,5 +24,11 @@ data class SettingsState(
     val autoBackupFrequency: String = "DAILY",
     val autoBackupCustomDays: Int = 3,
     val autoBackupKeepCount: Int = 5,
-    val autoBackupDirectoryUri: String? = null
+    val autoBackupDirectoryUri: String? = null,
+    val autoEncryptBackupEnabled: Boolean = false,
+    val autoEncryptBackupFrequency: String = "DAILY",
+    val autoEncryptBackupCustomDays: Int = 3,
+    val autoEncryptBackupKeepCount: Int = 5,
+    val autoEncryptBackupDirectoryUri: String? = null,
+    val autoEncryptBackupPassword: String = ""
 )

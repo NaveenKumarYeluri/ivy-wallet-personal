@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -41,18 +42,22 @@ import java.util.UUID
 @Composable
 fun BoxWithConstraintsScope.AutoBackupModal(
     visible: Boolean,
+    title: String = "Auto Backup (ZIP)",
+    requirePassword: Boolean = false,
     initialEnabled: Boolean,
     initialFrequency: String,
     initialCustomDays: Int,
     initialKeepCount: Int,
     initialDirectoryUri: String?,
+    initialPassword: String = "",
     dismiss: () -> Unit,
     onSave: (
         enabled: Boolean,
         frequency: String,
         customDays: Int,
         keepCount: Int,
-        directoryUri: String?
+        directoryUri: String?,
+        password: String
     ) -> Unit,
     onBackupNow: () -> Unit
 ) {
@@ -77,11 +82,20 @@ fun BoxWithConstraintsScope.AutoBackupModal(
         mutableStateOf(TextFieldValue(initialKeepCount.coerceAtLeast(1).toString()))
     }
     var directoryUri by remember(visible) { mutableStateOf(initialDirectoryUri) }
+    var password by remember(visible) { mutableStateOf(TextFieldValue(initialPassword)) }
 
     val numericKeyboard = remember {
         KeyboardOptions(
             keyboardType = KeyboardType.Number,
             imeAction = ImeAction.Done
+        )
+    }
+    val passwordKeyboard = remember {
+        KeyboardOptions(
+            autoCorrect = false,
+            keyboardType = KeyboardType.Password,
+            imeAction = ImeAction.Done,
+            capitalization = KeyboardCapitalization.None
         )
     }
 
@@ -91,6 +105,8 @@ fun BoxWithConstraintsScope.AutoBackupModal(
         "10" -> 10
         else -> customKeepCount.text.toIntOrNull()?.coerceAtLeast(1) ?: 5
     }
+    val passwordValid = !requirePassword || password.text.length >= 4
+    val canSave = !enabled || (!directoryUri.isNullOrBlank() && passwordValid)
 
     IvyModal(
         id = modalId,
@@ -100,16 +116,23 @@ fun BoxWithConstraintsScope.AutoBackupModal(
             ModalPositiveButton(
                 text = "Save",
                 iconStart = R.drawable.ic_check,
-                enabled = !enabled || !directoryUri.isNullOrBlank()
+                enabled = canSave
             ) {
-                onSave(enabled, frequency, resolvedCustomDays, resolvedKeepCount, directoryUri)
+                onSave(
+                    enabled,
+                    frequency,
+                    resolvedCustomDays,
+                    resolvedKeepCount,
+                    directoryUri,
+                    password.text
+                )
                 dismiss()
             }
         }
     ) {
         Spacer(Modifier.height(32.dp))
 
-        ModalTitle(text = "Auto Backup")
+        ModalTitle(text = title)
 
         Spacer(Modifier.height(16.dp))
 
@@ -139,7 +162,11 @@ fun BoxWithConstraintsScope.AutoBackupModal(
                         )
                     )
                     Text(
-                        text = "Automatically save ZIP backups on schedule",
+                        text = if (requirePassword) {
+                            "Automatically save encrypted .ivybkp backups on schedule"
+                        } else {
+                            "Automatically save ZIP backups on schedule"
+                        },
                         style = UI.typo.c.style(color = UI.colors.gray)
                     )
                 }
@@ -314,14 +341,40 @@ fun BoxWithConstraintsScope.AutoBackupModal(
                 )
             }
 
-            if (!directoryUri.isNullOrBlank()) {
+            if (requirePassword) {
+                Text(
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    text = "Vault Password (min 4 characters)",
+                    style = UI.typo.c.style(
+                        color = UI.colors.gray,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+
+                IvyTitleTextField(
+                    value = password,
+                    hint = "Enter vault password",
+                    keyboardOptions = passwordKeyboard
+                ) {
+                    password = it
+                }
+            }
+
+            if (!directoryUri.isNullOrBlank() && passwordValid) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(UI.shapes.rFull)
                         .background(UI.colors.primary.copy(alpha = 0.14f))
                         .clickable {
-                            onSave(true, frequency, resolvedCustomDays, resolvedKeepCount, directoryUri)
+                            onSave(
+                                true,
+                                frequency,
+                                resolvedCustomDays,
+                                resolvedKeepCount,
+                                directoryUri,
+                                password.text
+                            )
                             enabled = true
                             onBackupNow()
                             dismiss()
