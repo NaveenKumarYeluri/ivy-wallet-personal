@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import com.ivy.design.l0_system.UI
@@ -166,6 +167,7 @@ fun BoxWithConstraintsScope.VaultPasswordModal(
             IvyTitleTextField(
                 value = password,
                 hint = "Enter vault password",
+                visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = passwordKeyboardOptions
             ) {
                 password = it
@@ -177,6 +179,7 @@ fun BoxWithConstraintsScope.VaultPasswordModal(
                 IvyTitleTextField(
                     value = confirmPassword,
                     hint = "Confirm vault password",
+                    visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = passwordKeyboardOptions
                 ) {
                     confirmPassword = it
