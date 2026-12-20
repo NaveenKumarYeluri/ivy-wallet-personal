@@ -2,6 +2,7 @@ package com.ivy.data.db.entity
 
 import androidx.annotation.Keep
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.ivy.base.kotlinxserilzation.KSerializerInstant
 import com.ivy.base.kotlinxserilzation.KSerializerUUID
@@ -14,7 +15,17 @@ import java.util.UUID
 @Suppress("DataClassDefaultValues")
 @Keep
 @Serializable
-@Entity(tableName = "transactions")
+@Entity(
+    tableName = "transactions",
+    indices = [
+        Index(value = ["dateTime"], name = "index_transactions_dateTime"),
+        Index(value = ["accountId"], name = "index_transactions_accountId"),
+        Index(value = ["toAccountId"], name = "index_transactions_toAccountId"),
+        Index(value = ["categoryId"], name = "index_transactions_categoryId"),
+        Index(value = ["dueDate"], name = "index_transactions_dueDate"),
+        Index(value = ["isDeleted"], name = "index_transactions_isDeleted")
+    ]
+)
 data class TransactionEntity(
     @SerialName("accountId")
     @Serializable(with = KSerializerUUID::class)
