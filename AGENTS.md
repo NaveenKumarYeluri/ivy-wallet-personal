@@ -75,22 +75,8 @@ See also [`docs/guidelines/Architecture.md`](docs/guidelines/Architecture.md) an
    - Keep `android:allowBackup="false"`, `android:usesCleartextTraffic="false"`, and `RECEIVER_NOT_EXPORTED` for dynamic receivers.
 6. **Commit style:** Prefer Conventional Commits with scope, one logical bug/feature per commit (e.g., `fix(reports): ...`, `feat(backup): ...`, `perf: ...`).
 
-## Known Open Audit Items (as of `c94468d`)
+## Known Open Audit Items
 
-### Bugs
-- `SavingsGoalModal.kt` (around lines 133–165): `TextFieldValue(string)` cursor-reset bug.
-- `ReportViewModel.recomputeDefaultReports()`: does not populate `history`, so `IncomeExpensesCards` shows `"0 transactions"` on auto-generated reports.
-- `RootActivity.setupDatePicker()`: legacy `MaterialDatePicker` inherits dark/purple `AppTheme` instead of the active user theme.
-- UI polish: bottom navbar `"Accounts"` label wraps on narrower screens; scrolled Settings content overlaps translucent top bar.
-
-### Security
-- **HIGH:** `SharedPrefs.AUTO_ENCRYPT_BACKUP_PASSWORD` is stored plaintext in `ivy_wallet_prefs` (move to `EncryptedSharedPreferences` / Android Keystore).
-- **MEDIUM:** `CryptoVault.kt` uses PBKDF2 `65,536` iterations (consider bumping vault version with higher iterations while keeping v1 decrypt compatibility).
-- **MEDIUM:** Release signing falls back to committed `debug.jks` when `SIGNING_STORE_PASSWORD` is absent (fine for personal CI builds, not for public store releases).
-- **LOW:** Auto-backup & vault password fields lack `PasswordVisualTransformation` masking.
-
-### Performance
-- **HIGH:** `TransactionEntity.kt` lacks Room `@Index` annotations (`dateTime`, `accountId`, `toAccountId`, `categoryId`, `dueDate`, `isDeleted`); requires Room schema migration.
-- **MEDIUM:** `BackupDataUseCase.accommodateExistingAccountsAndCategories()` does repeated full-JSON string `.replace(...)`.
-- **MEDIUM:** `ReportViewModel.recomputeDefaultReports()` calls `exchangeAct` per non-base-currency transaction without rate caching and maps `toLegacy` unconditionally.
-- **MEDIUM:** `AccountDataAct.kt` executes per-account SQLite queries sequentially.
+All bugs, security items, and performance items from the `c94468d` audit have been addressed:
+- **Remaining note:** Release signing in `app/build.gradle.kts` falls back to committed `debug.jks` when `SIGNING_STORE_PASSWORD` is absent (fine for personal CI builds, not for public store releases).
+- **Manual device check:** Confirm `Export` on the Reports screen works on a physical device.
