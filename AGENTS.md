@@ -28,7 +28,7 @@ Defined in [`gradle/libs.versions.toml`](gradle/libs.versions.toml):
   - `./gradlew assembleRelease --stacktrace` → artifact `IvyWallet-Personal-Optimized.apk`
   - `./gradlew assembleDebug --stacktrace` → artifact `IvyWallet-Offline-Debug.apk`
 - **Local environment note:** Some developer machines do **not** have a local JDK/Gradle installed. Check `java -version` before running `./gradlew`; if unavailable, push or open a PR and inspect CI via `gh run list` / `gh run view <id> --log-failed`.
-- **Signing:** When `SIGNING_STORE_PASSWORD` is unset, `release` falls back to the repo's `debug.jks` (`IVY7834!DEbug`). Do not commit real release signing secrets.
+- **Signing:** Release builds sign with `sign.jks` when `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, and `SIGNING_KEY_PASSWORD` are configured in GitHub Actions secrets; otherwise they build unsigned (`app-release-unsigned.apk`) rather than falling back to `debug.jks`. Never commit `sign.jks` or real signing secrets.
 - **Release safety:** Never uninstall or wipe `com.ivy.wallet.offline` data on a connected test device without explicit user approval.
 - **Do not commit** generated APK binaries at the repo root.
 
@@ -78,5 +78,5 @@ See also [`docs/guidelines/Architecture.md`](docs/guidelines/Architecture.md) an
 ## Known Open Audit Items
 
 All bugs, security items, and performance items from the `c94468d` audit have been addressed:
-- **Remaining note:** Release signing in `app/build.gradle.kts` falls back to committed `debug.jks` when `SIGNING_STORE_PASSWORD` is absent (fine for personal CI builds, not for public store releases).
+- **Setup note:** Add `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, and `SIGNING_KEY_PASSWORD` in GitHub Actions secrets to produce signed release APKs (unsigned until configured).
 - **Manual device check:** Confirm `Export` on the Reports screen works on a physical device.

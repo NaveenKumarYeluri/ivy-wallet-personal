@@ -30,18 +30,45 @@ jobs:
       - name: Make Gradlew Executable
         run: chmod +x ./gradlew
 
+      - name: Decode Release Keystore (if configured)
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          if [ -n "$SIGNING_KEYSTORE_BASE64" ]; then
+            if [ -z "$SIGNING_STORE_PASSWORD" ] || [ -z "$SIGNING_KEY_ALIAS" ] || [ -z "$SIGNING_KEY_PASSWORD" ]; then
+              echo "::error::SIGNING_KEYSTORE_BASE64 is set, but one or more of SIGNING_STORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD are missing."
+              exit 1
+            fi
+            echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > sign.jks
+            echo "RELEASE_APK_PATH=app/build/outputs/apk/release/app-release.apk" >> "$GITHUB_ENV"
+            echo "Release keystore decoded."
+          else
+            echo "::warning::Release signing secrets not configured; release APK will be built unsigned."
+            echo "RELEASE_APK_PATH=app/build/outputs/apk/release/app-release-unsigned.apk" >> "$GITHUB_ENV"
+          fi
+
       - name: Build Optimized Release and Debug APKs
         env:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:+UseG1GC -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           ./gradlew assembleRelease --stacktrace
           ./gradlew assembleDebug --stacktrace
+
+      - name: Remove Decoded Release Keystore
+        if: always()
+        run: rm -f sign.jks
 
       - name: Upload Optimized Release APK
         uses: actions/upload-artifact@v7
         with:
           name: IvyWallet-Personal-Optimized.apk
-          path: app/build/outputs/apk/release/app-release.apk
+          path: ${{ env.RELEASE_APK_PATH }}
           retention-days: 30
 
       - name: Upload Debug APK

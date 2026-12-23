@@ -43,17 +43,14 @@ android {
 
         create("release") {
             val storePass = System.getenv("SIGNING_STORE_PASSWORD")
-            if (storePass.isNullOrEmpty()) {
-                // Fallback for personal / CI builds without custom signing secrets
-                storeFile = file("../debug.jks")
-                storePassword = "IVY7834!DEbug"
-                keyAlias = "debug"
-                keyPassword = "IVY7834!DEbug"
-            } else {
-                storeFile = file("../sign.jks")
+            val alias = System.getenv("SIGNING_KEY_ALIAS")
+            val keyPass = System.getenv("SIGNING_KEY_PASSWORD")
+            val keystoreFile = file("../sign.jks")
+            if (!storePass.isNullOrEmpty() && !alias.isNullOrEmpty() && !keyPass.isNullOrEmpty() && keystoreFile.exists()) {
+                storeFile = keystoreFile
                 storePassword = storePass
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+                keyAlias = alias
+                keyPassword = keyPass
             }
         }
     }
@@ -70,7 +67,15 @@ android {
             isDebuggable = false
             isDefault = false
 
-            signingConfig = signingConfigs.getByName("release")
+            val hasReleaseSigning = !System.getenv("SIGNING_STORE_PASSWORD").isNullOrEmpty() &&
+                !System.getenv("SIGNING_KEY_ALIAS").isNullOrEmpty() &&
+                !System.getenv("SIGNING_KEY_PASSWORD").isNullOrEmpty() &&
+                file("../sign.jks").exists()
+            signingConfig = if (hasReleaseSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
 
             resValue("string", "app_name", "Ivy Offline")
         }
